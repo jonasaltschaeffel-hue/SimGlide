@@ -20,8 +20,7 @@
  --ink:light-dark(#0e1b2b,#e8eef6);--mute:light-dark(#5a6a7e,#93a4ba);--line:light-dark(#e2e8f0,#1f3047);
  --acc:light-dark(#1764d4,#4c9bff);--acc2:light-dark(#e8f1fd,#132a4a);--sig:#ff5b35;--sig-ink:light-dark(#c2340f,#ff8a6b);
  --head:light-dark(rgba(255,255,255,.86),rgba(10,18,29,.86));--dash:light-dark(#0e1b2b,#0b1726);
- --sky-a:light-dark(#5aa7ff,#081833);--sky-b:light-dark(#dcedff,#1a3a66);--cloud:light-dark(#ffffff,#36557d);--cloud-sh:light-dark(#d3e4f6,#264166);
- --r1:light-dark(#bdd2e8,#183153);--r2:light-dark(#93b4d6,#122744);--r3:light-dark(#6f97bf,#0d1d35);
+ 
  --thumb:light-dark(#edf3f9,#0e1a2a);--topo:light-dark(#d3dfec,#1b2d45);
  --ok:light-dark(#127a3c,#6fd99a);--okbg:light-dark(#e6f6ec,#12301d);--bad:light-dark(#b42318,#f39b94);--badbg:light-dark(#fdecea,#3a1616);
  --sh:0 1px 2px rgba(14,27,43,.06),0 10px 30px rgba(14,27,43,.07);--r:16px}
@@ -64,7 +63,12 @@ main{min-height:calc(100% - 64px)}
 .narrow{max-width:560px}
 /* Szene */
 .hero{position:relative;overflow:hidden;isolation:isolate;padding:clamp(36px,6vw,72px) max(3vw,16px) clamp(96px,11vw,140px)}
-.hero>.scene{position:absolute;inset:0;width:100%;height:100%;z-index:-1}
+.hero{background:
+ linear-gradient(180deg,transparent 45%,var(--bg) 100%),
+ linear-gradient(90deg,color-mix(in srgb,var(--bg) 82%,transparent) 0,color-mix(in srgb,var(--bg) 45%,transparent) 42%,transparent 70%),
+ url(img/berge.jpg) center 62%/cover no-repeat,
+ linear-gradient(180deg,light-dark(#8fbbe6,#0d1d35),light-dark(#e6eff8,#16294a))}
+.hero h1{text-shadow:0 1px 18px color-mix(in srgb,var(--bg) 70%,transparent)}
 .hero .in{max-width:1240px;margin:0 auto}
 .hero p.sub{color:color-mix(in srgb,var(--ink) 78%,transparent);font-size:18px;max-width:560px}
 .lift{max-width:1240px;margin:calc(-1 * clamp(64px,8vw,100px)) auto 0;padding:0 max(3vw,16px);position:relative;z-index:2}
@@ -218,7 +222,7 @@ tbody tr:hover{background:var(--soft)}
  .tabs{position:static}
 }
 @media(max-width:720px){header{flex-wrap:wrap;height:auto;padding-block:10px 4px;row-gap:4px;gap:12px}.logo{flex:1}nav{order:3;flex-basis:100%;margin:0 -10px}main{min-height:0}.fv{height:auto}}
-@media(max-width:720px){.ctlbtn{display:grid}.mapctl{display:none;top:62px}.mapctl.open{display:grid}.legend{bottom:44px;left:8px;font-size:11px}.legend i{width:13px}.note{left:62px;right:62px;transform:none;font-size:12px;text-align:center}.g2{display:none}}
+@media(max-width:720px){.ctlbtn{display:grid}.mapctl{display:none;top:62px}.mapctl.open{display:grid}.legend{bottom:44px;left:8px;font-size:11px}.legend i{width:13px}.note{left:62px;right:62px;transform:none;font-size:12px;text-align:center}}
 @media(max-width:600px){.chip .un{display:none}.chip{padding:3px}.upl{display:none}.drop{padding:18px}.dash b{font-size:25px}.mapctl{width:178px;padding:8px}.clock{margin-left:0;font-size:14px}.hero p.sub{font-size:16px}table{font-size:13px}}
 @media(prefers-reduced-motion:reduce){*{transition:none!important;animation:none!important}}
 </style>
@@ -226,34 +230,9 @@ tbody tr:hover{background:var(--soft)}
 <body>
 <svg width="0" height="0" style="position:absolute" aria-hidden="true" focusable="false">
  <defs>
-  <linearGradient id="skyG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--sky-a)"/><stop offset="1" stop-color="var(--sky-b)"/></linearGradient>
-  <radialGradient id="sunG"><stop offset="0" stop-color="#fff" stop-opacity=".85"/><stop offset="1" stop-color="#fff" stop-opacity="0"/></radialGradient>
-  <linearGradient id="fadeG" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="var(--bg)" stop-opacity="0"/><stop offset="1" stop-color="var(--bg)"/></linearGradient>
   <linearGradient id="lgG" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6db4ff"/><stop offset="1" stop-color="#1764d4"/></linearGradient>
   <pattern id="topo" width="140" height="56" patternUnits="userSpaceOnUse"><path d="M0 10c23-9 47 9 70 0s47-9 70 0M0 28c23-9 47 9 70 0s47-9 70 0M0 46c23-9 47 9 70 0s47-9 70 0" fill="none" stroke="var(--topo)" stroke-width="1"/></pattern>
-  <symbol id="cu" viewBox="0 0 220 100">
-   <ellipse cx="112" cy="88" rx="98" ry="10" fill="var(--cloud-sh)"/>
-   <g fill="var(--cloud)"><circle cx="52" cy="70" r="28"/><circle cx="92" cy="50" r="38"/><circle cx="142" cy="46" r="44"/><circle cx="184" cy="68" r="28"/><circle cx="114" cy="72" r="30"/><rect x="24" y="66" width="178" height="18" rx="9"/></g>
-   <path d="M30 80c40 6 120 7 168 0-4 6-12 9-20 9H48c-8 0-14-3-18-9z" fill="var(--cloud-sh)"/>
-  </symbol>
   <symbol id="gld" viewBox="0 0 32 32"><path d="M3 15.5c5 .3 9 .8 12.2 1.6l1.8-4 1.6 4.1c3.3-.8 7.4-1.4 10.4-1.7-3 1-6.7 2-10.1 2.7l.8 5.3 2.4.6v1.1l-4.1-.6-4.1.6v-1.1l2.4-.6.8-5.3C13.4 17.6 7.8 16.6 3 15.5z"/></symbol>
-  <symbol id="scene" viewBox="0 0 1440 360" preserveAspectRatio="xMidYMax slice">
-   <rect width="1440" height="360" fill="url(#skyG)"/>
-   <circle cx="1170" cy="40" r="260" fill="url(#sunG)" opacity=".65"/>
-   <use href="#cu" x="120" y="64" width="230" height="104" opacity=".92"/>
-   <use href="#cu" x="560" y="24" width="150" height="68" opacity=".75"/>
-   <use href="#cu" x="850" y="36" width="310" height="140"/>
-   <use href="#cu" x="1210" y="112" width="200" height="90" opacity=".9"/>
-   <g fill="none" stroke="var(--ink)" stroke-opacity=".22" stroke-width="1.5" stroke-dasharray="2 7" stroke-linecap="round">
-    <ellipse cx="1000" cy="262" rx="40" ry="9"/><ellipse cx="1004" cy="238" rx="36" ry="8"/><ellipse cx="1007" cy="215" rx="32" ry="7"/>
-   </g>
-   <use class="g2" href="#gld" x="740" y="150" width="56" height="56" fill="var(--ink)" opacity=".82"/>
-   <use href="#gld" x="1150" y="40" width="28" height="28" fill="var(--ink)" opacity=".45"/>
-   <path d="M0 252C120 212 222 232 330 204S562 172 682 206 902 242 1022 198 1262 162 1440 212V360H0Z" fill="var(--r1)"/>
-   <path d="M0 292C140 252 262 276 392 248S622 228 762 264 1012 292 1162 252 1342 238 1440 258V360H0Z" fill="var(--r2)"/>
-   <path d="M0 330C160 302 302 320 462 298S762 292 902 314 1202 330 1440 302V360H0Z" fill="var(--r3)"/>
-   <rect y="240" width="1440" height="120" fill="url(#fadeG)"/>
-  </symbol>
  </defs>
 </svg>
 <header>
@@ -265,7 +244,7 @@ tbody tr:hover{background:var(--soft)}
 </header>
 <main>
  <section id="vFlights">
-  <div class="hero"><svg class="scene" aria-hidden="true"><use href="#scene" width="100%" height="100%"/></svg>
+  <div class="hero">
    <div class="in"><h1 id="lTitle">Flugbuch</h1><p class="sub">Condor-Flüge als IGC hochladen, auf der Karte nachfliegen und auswerten wie im Wettbewerb.</p></div></div>
   <div class="lift">
    <div class="drop" id="drop">
@@ -287,13 +266,13 @@ tbody tr:hover{background:var(--soft)}
  </section>
  <section id="vStats" class="wrap" hidden></section>
  <section id="vFeed" hidden>
-  <div class="hero"><svg class="scene" aria-hidden="true"><use href="#scene" width="100%" height="100%"/></svg>
+  <div class="hero">
    <div class="in"><h1>Entdecken</h1><p class="sub">Die neuesten öffentlichen Flüge aller Piloten.</p>
     <div class="bar" style="max-width:560px;margin-bottom:0"><input id="fq" type="search" placeholder="Pilot oder Flugzeug suchen" aria-label="Flüge suchen"></div></div></div>
   <div class="lift" style="padding-bottom:56px"><div id="feedList" class="grid"></div></div>
  </section>
  <section id="vFriends" hidden>
-  <div class="hero"><svg class="scene" aria-hidden="true"><use href="#scene" width="100%" height="100%"/></svg>
+  <div class="hero">
    <div class="in"><h1>Gefährten</h1><p class="sub">Die neuesten Flüge deiner Gefährten, Anfragen und Pilotensuche.</p></div></div>
   <div class="lift" style="padding-bottom:56px">
    <div class="cols">
@@ -307,7 +286,7 @@ tbody tr:hover{background:var(--soft)}
   </div>
  </section>
  <section id="vPilot" class="wrap" hidden></section>
- <section id="vLogin" class="hero" hidden><svg class="scene" aria-hidden="true"><use href="#scene" width="100%" height="100%"/></svg>
+ <section id="vLogin" class="hero" hidden>
   <div class="authwrap">
    <div class="box" id="noCloud"><h1>Online-Funktion</h1><p class="sub">Für Konten muss die Datenbank einmal eingerichtet werden (README, Abschnitt „Online-Funktion einrichten (Firebase)“). Bis dahin werden Flüge nur in diesem Browser gespeichert.</p></div>
    <div class="box" id="authBox">
