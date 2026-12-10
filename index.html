@@ -66,7 +66,6 @@ main{min-height:calc(100% - 64px)}
 .hero{background:
  linear-gradient(180deg,transparent 45%,var(--bg) 100%),
  linear-gradient(90deg,color-mix(in srgb,var(--bg) 82%,transparent) 0,color-mix(in srgb,var(--bg) 45%,transparent) 42%,transparent 70%),
- url(img/berge.jpg) center 62%/cover no-repeat,
  linear-gradient(180deg,light-dark(#8fbbe6,#0d1d35),light-dark(#e6eff8,#16294a))}
 .hero h1{text-shadow:0 1px 18px color-mix(in srgb,var(--bg) 70%,transparent)}
 .hero .in{max-width:1240px;margin:0 auto}
@@ -344,6 +343,7 @@ const hav=(a1,o1,a2,o2)=>{const h=Math.sin(rad(a2-a1)/2)**2+Math.cos(rad(a1))*Ma
 const nf=(v,d=0)=>v==null||!isFinite(v)?'–':v.toLocaleString('de-DE',{minimumFractionDigits:d,maximumFractionDigits:d});
 const hms=s=>{s=Math.round(((s%86400)+86400)%86400);return[s/3600|0,(s/60|0)%60,s%60].map(v=>String(v).padStart(2,'0')).join(':')};
 const dur=s=>{s=Math.round(s);const h=s/3600|0,m=(s/60|0)%60;return h?`${h}:${String(m).padStart(2,'0')} h`:`${m}:${String(s%60).padStart(2,'0')} min`};
+const p2=n=>String(n).padStart(2,'0'),upDate=ms=>{const d=new Date(ms||Date.now());return`${d.getFullYear()}-${p2(d.getMonth()+1)}-${p2(d.getDate())}`};
 const fdate=d=>{if(!d)return'–';const[y,m,dd]=d.split('-');return`${dd}.${m}.${y}`};
 const initials=n=>(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].toUpperCase()).join('');
 const AVC=['#1764d4','#e8590c','#0f8a7e','#7048e8','#c2255c','#2b8a3e'];
@@ -489,14 +489,14 @@ function thumbPath(F){
 const mem=new Map();let dbp=null;
 function db(){if(dbp)return dbp;dbp=new Promise(res=>{try{const r=indexedDB.open('simglide',1);r.onupgradeneeded=()=>r.result.createObjectStore('flights',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});return dbp}
 async function tx(mode,fn){const d=await db();if(!d)return null;return new Promise((res,rej)=>{try{const q=fn(d.transaction('flights',mode).objectStore('flights'));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){res(null)}})}
-const dbAll=async()=>(await tx('readonly',s=>s.getAll()))||[...mem.values()];
+const dbAll=async()=>((await tx('readonly',s=>s.getAll()))||[...mem.values()]).map(o=>({...o,date:upDate(o.added)}));
 const dbPut=async o=>{mem.set(o.id,o);await tx('readwrite',s=>s.put(o))};
 const dbDel=async id=>{mem.delete(id);await tx('readwrite',s=>s.delete(id))};
 const dbGet=async id=>(await tx('readonly',s=>s.get(id)))||mem.get(id);
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16)};
 
 function geoOf(F){let a=90,b=-90,c=180,d=-180;for(let i=F.to;i<=F.ld;i+=5){a=Math.min(a,F.la[i]);b=Math.max(b,F.la[i]);c=Math.min(c,F.lo[i]);d=Math.max(d,F.lo[i])}return{t_start:Math.round(F.stats.start),t_end:Math.round(F.stats.end),lat_c:+((a+b)/2).toFixed(4),lon_c:+((c+d)/2).toFixed(4)}}
-function meta(F,o){const b=F.best;return{...o,...geoOf(F),pilot:o.pilot??F.h.pilot??'Unbekannt',glider:F.h.glider||'Unbekannt',reg:F.h.reg||'',cid:F.h.cid||'',date:F.h.date||'',dur:F.stats.dur,km:b.km,type:b.type,points:b.points,speed:b.speed,index:F.index,thumb:thumbPath(F),task:F.taskRes?.done?F.taskRes.speed:null}}
+function meta(F,o){const b=F.best;return{...o,...geoOf(F),pilot:o.pilot??F.h.pilot??'Unbekannt',glider:F.h.glider||'Unbekannt',reg:F.h.reg||'',cid:F.h.cid||'',date:upDate(o.added),dur:F.stats.dur,km:b.km,type:b.type,points:b.points,speed:b.speed,index:F.index,thumb:thumbPath(F),task:F.taskRes?.done?F.taskRes.speed:null}}
 async function addFiles(files){
  let ok=0,last=null,dup=0;const vis=$('#vis').value;
  for(const f of files){
@@ -592,10 +592,10 @@ async function openFlight(id){
  clearCmp();matches=null;matchErr=null;cur=o;stop();sel=null;
  try{F=analyze(parseIGC(o.igc),{index:o.index,radius:o.radius})}catch(e){toast('Flug konnte nicht gelesen werden: '+e.message);return}
  if(o.pilot)F.h={...F.h,pilot:o.pilot};
- const hadGeo=o.t_start!=null&&o.lat_c!=null;Object.assign(o,geoOf(F));o.date=o.date||F.h.date||'';
+ const hadGeo=o.t_start!=null&&o.lat_c!=null;Object.assign(o,geoOf(F));const dateFix=o.date!==upDate(o.added)||(o.cloud&&o.fdRaw!==upDate(o.added));o.date=upDate(o.added);
  cursorI=F.to;renderSide();initMap();
  {const oid=o.id;findMatches(o).then(m=>{if(cur?.id!==oid)return;matches=m;markMtTab();if(tabNow==='mt')renderPane()}).catch(e=>{if(cur?.id!==oid)return;matches=[];matchErr=e;markMtTab();if(tabNow==='mt')renderPane()})}
- if(o.own&&!hadGeo)persist().catch(()=>{});
+ if(o.own&&(!hadGeo||dateFix))persist().catch(()=>{});
  if(map){map.invalidateSize();drawTrack();drawOverlays();if(layers.cur)map.removeLayer(layers.cur);layers.cur=L.marker([F.la[cursorI],F.lo[cursorI]],{icon:glider(),interactive:false,zIndexOffset:1000}).addTo(map);map.fitBounds(layers.track.getBounds(),{padding:[30,30]})}
  else{$('#mapNote').textContent='Kartenbibliothek nicht geladen';$('#mapNote').hidden=false}
  $('#selbox').hidden=true;$('#clrSel').hidden=true;
@@ -605,7 +605,7 @@ let tabNow='ov';
 function renderSide(){
  const s=F.stats,b=F.best,o=cur,tr=F.taskRes;
  $('#side').innerHTML=`<div class="fh"><a class="back" href="#${o.own?'flights':'feed'}">← ${o.own?(me?'Meine Flüge':'Flugbuch'):'Entdecken'}</a>
- <div class="who">${av(F.h.pilot)}<div><b>${esc(F.h.pilot||'Unbekannt')}</b><small>${esc(F.h.glider||'Unbekannt')}${F.h.reg?' · '+esc(F.h.reg):''}${F.h.cid?' · '+esc(F.h.cid):''}<br>${esc(fdate(F.h.date))} · ${hms(s.start)}–${hms(s.end)}${F.h.site?' · '+esc(F.h.site):''}</small></div></div>
+ <div class="who">${av(F.h.pilot)}<div><b>${esc(F.h.pilot||'Unbekannt')}</b><small>${esc(F.h.glider||'Unbekannt')}${F.h.reg?' · '+esc(F.h.reg):''}${F.h.cid?' · '+esc(F.h.cid):''}<br>${esc(fdate(o.date))} · ${hms(s.start)}–${hms(s.end)}${F.h.site?' · '+esc(F.h.site):''}</small></div></div>
  ${o.cloud?`<div class="owner">Hochgeladen von <a href="#pilot-${esc(o.user_id)}">${esc(ownerName(o))}</a>${o.own?`<select id="visSel" aria-label="Sichtbarkeit">${Object.entries(VIS).map(([k,l])=>`<option value="${k}"${k===o.visibility?' selected':''}>${l}</option>`).join('')}</select>`:`<span class="pill">${esc(VIS[o.visibility])}</span>`}</div>`:''}</div>
  <div class="dash"><div><b>${nf(b.points,1)}</b><span>Punkte</span></div><div><b>${nf(b.km,1)}</b><span>km ${esc(b.type)}</span></div><div><b>${nf(b.speed,1)}</b><span>km/h</span></div><div class="sm"><span><b>${dur(s.dur)}</b>Flugzeit</span><span><b>${nf(s.maxAlt)} m</b>max.</span><span><b>${nf(s.climb,1)}</b>m/s Ø</span></div></div>
  <div class="tabs" role="tablist">${[['ov','Übersicht'],['th','Thermik'],['gl','Gleiten'],['sc','Wertung'],['tk','Aufgabe'],['mt','Zeitgleich'+(matches?.length?` (${matches.length})`:'')]].map(([k,l])=>`<button class="tab${k===tabNow?' on':''}" data-t="${k}" role="tab" type="button">${l}</button>`).join('')}</div>
@@ -799,7 +799,7 @@ let me=null,relCache=null,registering=false;
 const FID=/^[A-Za-z0-9_-]{6,128}$/;
 const VIS={public:'Öffentlich',friends:'Nur Gefährten',private:'Privat'};
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,date:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',t_start:r.t_start??null,t_end:r.t_end??null,lat_c:r.lat_c??null,lon_c:r.lon_c??null,added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
+const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,date:r.created_at?.toMillis?upDate(r.created_at.toMillis()):(r.flight_date||''),fdRaw:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',t_start:r.t_start??null,t_end:r.t_end??null,lat_c:r.lat_c??null,lon_c:r.lon_c??null,added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
 const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||'',duration_s:Math.round(o.dur||0),km:o.km??0,score_type:o.type||'',points:o.points??0,speed:o.speed??null,glider_index:o.index??100,radius:o.radius??null,task_speed:o.task??null,thumb:o.thumb||'',t_start:o.t_start??null,t_end:o.t_end??null,lat_c:o.lat_c??null,lon_c:o.lon_c??null});
 const isDup=e=>/duplicate|already-exists/i.test(e.message||e.code||'');
 async function gzip(txt){if(!window.CompressionStream)return{u8:new TextEncoder().encode(txt),gz:false};return{u8:new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()),gz:true}}
@@ -807,7 +807,7 @@ async function gunzip(u8,gz){if(!gz)return new TextDecoder().decode(u8);return n
 const CHUNK=900000,FL=()=>fsdb.collection('flights'),US=()=>fsdb.collection('users'),RQ=id=>fsdb.collection('friend_requests').doc(id),FR=(u,o)=>US().doc(u).collection('friends').doc(o);
 const listOf=s=>s.docs.map(fromDoc);
 const cloud={
- mine:async()=>listOf(await FL().where('user_id','==',me.id).orderBy('created_at','desc').limit(500).get()),
+ mine:async()=>{const L=listOf(await FL().where('user_id','==',me.id).orderBy('created_at','desc').limit(500).get());L.filter(o=>o.fdRaw!==o.date&&o.date).forEach(o=>FL().doc(o.id).update({flight_date:o.date}).then(()=>o.fdRaw=o.date).catch(()=>{}));return L},
  feed:async()=>listOf(await FL().where('visibility','==','public').orderBy('created_at','desc').limit(60).get()),
  ofUser:async(uid,vis,lim=60)=>(await Promise.all(vis.map(v=>FL().where('user_id','==',uid).where('visibility','==',v).orderBy('created_at','desc').limit(lim).get()))).flatMap(listOf).sort((a,b)=>b.added-a.added),
  ofUsers:async ids=>(await Promise.all(ids.map(id=>cloud.ofUser(id,['public','friends'],20)))).flat().sort((a,b)=>b.added-a.added).slice(0,60),
