@@ -1022,7 +1022,7 @@ async function renderAccount(){
  $('#acctBox').innerHTML=`<div class="box"><div class="who">${av(me.display_name)}<div><b>${esc(me.display_name)}</b><small>@${esc(me.username)} · ${esc(me.email)}</small></div></div>
   <label class="fld" style="margin-top:16px">Anzeigename<input id="dn" value="${esc(me.display_name)}" maxlength="60"></label>
   <div class="row"><button class="btn pri" id="saveDn" type="button">Speichern</button><a class="btn" href="#pilot-${esc(me.id)}">Mein Profil ansehen</a></div></div>
- <div class="box"><h2>Passwort ändern</h2><label class="fld">Neues Passwort<input id="npw" type="password" autocomplete="new-password"></label><button class="btn" id="savePw" type="button">Passwort speichern</button></div>
+ <div class="box"><h2>Passwort ändern</h2><form id="pwForm" novalidate><input type="email" autocomplete="username" value="${esc(me.email)}" hidden><label class="fld">Aktuelles Passwort<input id="opw" type="password" autocomplete="current-password"></label><label class="fld">Neues Passwort<input id="npw" type="password" autocomplete="new-password" minlength="6"></label><label class="fld">Neues Passwort wiederholen<input id="npw2" type="password" autocomplete="new-password"></label><button class="btn pri" id="savePw" type="submit">Passwort ändern</button><p class="msg" id="pwMsg" role="status"></p></form></div>
  ${loc.length?`<div class="box"><h2>Flüge auf diesem Gerät</h2><p class="sub">${loc.length} Flug${loc.length>1?'e sind':' ist'} nur in diesem Browser gespeichert.</p><div class="row"><label class="vis">Sichtbarkeit <select id="vis2">${opts}</select></label><button class="btn pri" id="migrate" type="button">In mein Konto übertragen</button></div></div>`:''}
  <div class="box"><button class="btn" id="logout" type="button">Abmelden</button></div>`;
 }
@@ -1032,6 +1032,16 @@ async function migrate(btn){
   try{await cloud.insert(o,vis);n++;await dbDel(o.id)}catch(e){if(isDup(e)){d++;await dbDel(o.id)}else{toast('Fehler: '+trErr(e));break}}}
  toast(`${n} Flug${n===1?'':'e'} übertragen${d?`, ${d} waren schon im Konto`:''}`);route();
 }
+$('#vAccount').addEventListener('submit',async e=>{if(e.target.id!=='pwForm')return;e.preventDefault();
+ const m=$('#pwMsg'),b=$('#savePw'),say=(t,ok)=>{m.className='msg '+(ok?'ok':'bad');m.textContent=t};
+ const o=$('#opw').value,n=$('#npw').value,n2=$('#npw2').value;
+ if(!o)return say('Bitte das aktuelle Passwort eingeben.');if(n.length<6)return say('Das neue Passwort braucht mindestens 6 Zeichen.');
+ if(n!==n2)return say('Die beiden neuen Passwörter stimmen nicht überein.');if(n===o)return say('Das neue Passwort ist dasselbe wie das alte.');
+ b.disabled=true;
+ try{const u=auth.currentUser;await u.reauthenticateWithCredential(firebase.auth.EmailAuthProvider.credential(u.email,o));
+  await u.updatePassword(n);$('#opw').value=$('#npw').value=$('#npw2').value='';say('Passwort geändert.',true);toast('Passwort geändert')}
+ catch(err){say(/invalid-credential|wrong-password/.test(err?.code||'')?'Das aktuelle Passwort ist falsch.':/too-many-requests/.test(err?.code||'')?'Zu viele Versuche. Bitte später noch einmal probieren.':trErr(err))}
+ finally{b.disabled=false}});
 $('#vAccount').addEventListener('click',async e=>{
  const id=e.target.id;
  try{
@@ -1039,7 +1049,6 @@ $('#vAccount').addEventListener('click',async e=>{
    await US().doc(me.id).update({display_name:v,displayLower:v.toLowerCase()});
    const mine=await FL().where('user_id','==',me.id).get();for(let i=0;i<mine.docs.length;i+=400){const b=fsdb.batch();mine.docs.slice(i,i+400).forEach(d=>b.update(d.ref,{owner_name:v}));await b.commit()}
    me.display_name=v;renderHeader();renderAccount();toast('Gespeichert')}
-  if(id==='savePw'){const v=$('#npw').value;if(v.length<6)return toast('Mindestens 6 Zeichen');await auth.currentUser.updatePassword(v);renderAccount();toast('Passwort geändert')}
   if(id==='logout'){await auth.signOut();toast('Abgemeldet');location.hash=home()}
  }catch(err){toast('Fehler: '+trErr(err))}
 });

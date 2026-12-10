@@ -17,7 +17,7 @@ Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung
 - **Aufgabe**: Die in der IGC-Datei deklarierte Condor-Aufgabe (C-Datensätze) wird angezeigt und vereinfacht mit Zylindern geprüft (Abflug, Wendepunkte, Ankunft, Aufgabengeschwindigkeit).
 - **Rangliste**: Piloten-Wertung (Summe der 6 besten Flüge) und beste Einzelflüge, indexkorrigiert; Zeitraum Saison, Monat oder gesamt.
 - **Statistik**: Summen, Strecke pro Monat, Bestenliste, Rangliste nach Pilot und Flugzeug.
-- **Konten** (mit Online-Funktion): registrieren, anmelden, Passwort zurücksetzen, Anzeigename ändern.
+- **Konten** (mit Online-Funktion): registrieren, anmelden, Passwort zurücksetzen (per E-Mail-Link) oder angemeldet ändern, Anzeigename ändern.
 - **Online-Flüge**: Hochgeladene Flüge liegen im Konto, mit Sichtbarkeit *Öffentlich*, *Nur Freunde* oder *Privat* (pro Flug änderbar). Flüge, die vorher nur im Browser lagen, lassen sich ins Konto übertragen.
 - **Entdecken**: die neuesten öffentlichen Flüge aller Piloten, auch ohne Anmeldung.
 - **Vergleich**: Jeder Flug wird automatisch mit anderen Flügen abgeglichen, die am selben Tag hochgeladen wurden, die sich mindestens 5 Minuten überschneiden und in derselben Gegend stattfanden (z. B. dieselbe Condor-Mehrspieler-Session). Bis zu 5 davon lassen sich einblenden: Spur auf der Karte, Höhe im Barogramm, mitfliegende Segler bei der Wiedergabe. Zusätzlich lässt sich jeder beliebige Flug von Hand dazulegen, nach Uhrzeit oder mit ausgerichteten Startzeiten.
