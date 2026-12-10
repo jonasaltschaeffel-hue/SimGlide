@@ -197,7 +197,7 @@ nav{overflow-x:auto;scrollbar-width:none}nav a{flex:none}
  </section>
  <section id="vPilot" class="wrap" hidden></section>
  <section id="vLogin" class="wrap narrow" hidden>
-  <div class="box" id="noCloud"><h1>Online-Funktion</h1><p class="sub">Für Konten muss die Datenbank einmal eingerichtet werden (README, Abschnitt „Online-Funktion einrichten“). Bis dahin werden Flüge nur in diesem Browser gespeichert.</p></div>
+  <div class="box" id="noCloud"><h1>Online-Funktion</h1><p class="sub">Für Konten muss die Datenbank einmal eingerichtet werden (README, Abschnitt „Online-Funktion einrichten (Firebase)“). Bis dahin werden Flüge nur in diesem Browser gespeichert.</p></div>
   <div class="box" id="authBox">
    <h1 id="authTitle">Anmelden</h1>
    <div class="seg" id="authMode" style="margin:12px 0 18px"><button data-m="in" class="on" type="button">Anmelden</button><button data-m="up" type="button">Registrieren</button></div>
@@ -242,7 +242,9 @@ nav{overflow-x:auto;scrollbar-width:none}nav a{flex:none}
 <div class="dz" id="dz" hidden>IGC-Dateien loslassen zum Hochladen</div>
 <div class="toast" id="toast" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
-<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-app-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-auth-compat.js"></script>
+<script src="https://www.gstatic.com/firebasejs/12.19.0/firebase-firestore-compat.js"></script>
 <script src="config.js"></script>
 <script>
 {
@@ -258,7 +260,7 @@ const initials=n=>(n||'?').split(/\s+/).filter(Boolean).slice(0,2).map(w=>w[0].t
 const toast=m=>{const t=$('#toast');t.textContent=m;t.hidden=false;clearTimeout(toast.h);toast.h=setTimeout(()=>t.hidden=true,3500)};
 
 /* ---------- Flugzeugindex (Richtwerte, anpassbar) ---------- */
-const IDX=[[/duo ?discus/i,110],[/discus ?2|discus2/i,108],[/discus/i,105],[/asg ?29|asw ?28.?18/i,121],[/asw ?28/i,108],[/asw ?27/i,112],[/asw ?24/i,106],[/asw ?20/i,108],[/asw ?19/i,100],[/ls ?8/i,108],[/ls ?6/i,110],[/ls ?4/i,104],[/ls ?3/i,104],[/ventus/i,114],[/diana/i,115],[/arcus/i,118],[/js-?3|js ?3/i,124],[/js-?1|js ?1/i,123],[/dg-?8\d\d/i,121],[/dg-?100|dg-?101/i,98],[/ash ?26/i,120],[/ash ?31/i,124],[/antares/i,123],[/ash ?25/i,128],[/nimbus ?4/i,132],[/nimbus ?3/i,126],[/eb ?2[89]|\beta\b/i,135],[/asg ?32/i,120],[/ask ?23/i,92],[/ask ?21/i,92],[/ask ?13/i,80],[/ka ?8|\bk ?8\b/i,76],[/ka ?6/i,85],[/blanik|l-?13/i,76],[/junior|sz[dc]-?51/i,90],[/twin|g ?103/i,95],[/libelle/i,98],[/cirrus/i,98],[/pegase/i,102],[/sb ?14/i,124],[/genesis/i,108]];
+const IDX=[[/duo ?discus/i,110],[/discus ?2|discus2/i,108],[/discus/i,105],[/asg ?29|asw ?28.?18/i,121],[/asw ?28/i,108],[/asw ?27/i,112],[/asw ?24/i,106],[/asw ?20/i,108],[/asw ?19/i,100],[/ls ?8/i,108],[/ls ?6/i,110],[/ls ?4/i,104],[/ls ?3/i,104],[/ventus/i,114],[/diana/i,115],[/arcus/i,118],[/js-?3|js ?3/i,124],[/js-?1|js ?1/i,123],[/dg-?8\d\d/i,121],[/dg-?100|dg-?101/i,98],[/ash ?26/i,120],[/ash ?31/i,124],[/antares/i,123],[/ash ?25/i,128],[/nimbus ?4/i,132],[/nimbus ?3/i,126],[/eb ?2[89]|\beta\b/i,135],[/asg ?32/i,120],[/ask ?23/i,92],[/ask ?21/i,92],[/ask ?13/i,80],[/ka ?8|\bk ?8\b/i,76],[/ka ?6/i,85],[/blanik|l-?13/i,76],[/junior|sz[dc]-?51/i,90],[/twin|g ?103/i,95],[/libelle/i,98],[/cirrus/i,98],[/pegase/i,102],[/fb ?14/i,124],[/genesis/i,108]];
 const guessIndex=g=>{for(const[r,v]of IDX)if(r.test(g||''))return v;return 100};
 
 /* ---------- IGC einlesen ---------- */
@@ -413,7 +415,7 @@ async function addFiles(files){
   catch(e){toast(`${f.name}: ${e.message}`)}
  }
  if(dup&&!ok)toast(dup>1?`${dup} Flüge sind schon in deinem Konto`:'Dieser Flug ist schon in deinem Konto');
- if(ok){toast(`${ok} Flug${ok>1?'e':''} ${me?'in dein Konto ':''}hochgeladen${dup?`, ${dup} schon vorhanden`:''}${sb&&!me?' (nur in diesem Browser: melde dich an, um online zu speichern)':''}`);
+ if(ok){toast(`${ok} Flug${ok>1?'e':''} ${me?'in dein Konto ':''}hochgeladen${dup?`, ${dup} schon vorhanden`:''}${fb&&!me?' (nur in diesem Browser: melde dich an, um online zu speichern)':''}`);
   if(ok===1)location.hash='flight-'+last;else if(location.hash==='#flights')route();else location.hash='flights'}
 }
 
@@ -423,7 +425,7 @@ async function renderList(){
  const el=$('#list'),b=$('#localBanner');let all;
  try{all=await myFlights()}catch(e){el.innerHTML=errBox(e);return}
  if(me){const loc=await dbAll();b.hidden=!loc.length;if(loc.length)b.innerHTML=`<span>${loc.length} Flug${loc.length>1?'e sind':' ist'} nur in diesem Browser gespeichert.</span><button class="btn pri" type="button" id="migrate">In mein Konto übertragen</button>`}
- else{b.hidden=!sb;if(sb)b.innerHTML='<span>Du bist nicht angemeldet: Flüge werden nur in diesem Browser gespeichert.</span><a class="btn pri" href="#login">Anmelden oder registrieren</a>'}
+ else{b.hidden=!fb;if(fb)b.innerHTML='<span>Du bist nicht angemeldet: Flüge werden nur in diesem Browser gespeichert.</span><a class="btn pri" href="#login">Anmelden oder registrieren</a>'}
  const s=$('#q').value.toLowerCase(),so=$('#sort').value;
  let L=all.filter(o=>[o.pilot,o.glider,o.reg,o.cid,o.name].join(' ').toLowerCase().includes(s));
  const key={date:o=>(o.date||'')+String(o.added).padStart(15,'0'),points:o=>o.points,dist:o=>o.km,speed:o=>o.speed||0}[so];
@@ -492,7 +494,7 @@ function applyToggles(){if(!map)return;[['ther','#lThermals'],['score','#lScore'
 function glider(){return L.divIcon({className:'gl',iconSize:[28,28],iconAnchor:[14,14],html:'<svg viewBox="0 0 28 28" width="28" height="28" style="transform:rotate(var(--r,0deg))"><path d="M14 3l1.6 8.2 10.4 1.6v1.6l-10.6.6-.8 7 3 .9v1.3L14 23.6 10.4 24.2v-1.3l3-.9-.8-7-10.6-.6v-1.6l10.4-1.6z" fill="#0b7dda" stroke="#fff" stroke-width="1.2"/></svg>'})}
 async function openFlight(id){
  let o=null;
- try{o=UUID.test(id)?(sb?await cloud.get(id):null):await dbGet(id)}catch(e){toast('Fehler: '+e.message)}
+ try{o=id.includes('_')?(fb?await cloud.get(id):null):await dbGet(id)}catch(e){toast('Fehler: '+e.message)}
  if(!o){toast('Flug nicht gefunden oder nicht sichtbar');location.hash=home();return}
  o.own=!o.cloud||!!(me&&me.id===o.user_id);
  cur=o;stop();sel=null;
@@ -640,31 +642,46 @@ function demoIGC(){
 }
 $('#demo').onclick=()=>addFiles([new File([demoIGC()],'Beispielflug.igc')]);
 
-/* ---------- Routing, Upload ---------- */
-/* ---------- Online (Supabase): Konten, Flüge, Gefährten ---------- */
+/* ---------- Online (Firebase): Konten, Flüge, Gefährten ---------- */
 const CFG=window.SIMGLIDE_CONFIG||{};
-let sb=null;try{if(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey)}catch(e){console.warn(e)}
-let me=null,recovery=false,relCache=null;
-const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+let fb=null,auth=null,fsdb=null;
+try{if(CFG.firebase?.apiKey&&window.firebase){firebase.initializeApp(CFG.firebase);auth=firebase.auth();fsdb=firebase.firestore();
+ if(CFG.emulator){auth.useEmulator('http://127.0.0.1:9099');fsdb.useEmulator('127.0.0.1',8085)}fb=true}}catch(e){console.warn(e)}
+let me=null,relCache=null,registering=false;
+const FID=/^[A-Za-z0-9_-]{6,128}$/;
 const VIS={public:'Öffentlich',friends:'Nur Gefährten',private:'Privat'};
-const COLS='id,user_id,file_name,visibility,pilot,glider,reg,cid,flight_date,duration_s,km,score_type,points,speed,glider_index,radius,task_speed,thumb,created_at,profiles(username,display_name)';
-const fromRow=r=>({id:r.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,date:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',added:Date.parse(r.created_at),igc:r.igc,owner:r.profiles||null});
-const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||null,duration_s:Math.round(o.dur||0),km:o.km,score_type:o.type,points:o.points,speed:o.speed,glider_index:o.index,radius:o.radius||null,task_speed:o.task,thumb:o.thumb});
-async function q(p){const{data,error}=await p;if(error)throw new Error(error.message);return data}
-const isDup=e=>/duplicate|unique/i.test(e.message);
+const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
+const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,date:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
+const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||'',duration_s:Math.round(o.dur||0),km:o.km??0,score_type:o.type||'',points:o.points??0,speed:o.speed??null,glider_index:o.index??100,radius:o.radius??null,task_speed:o.task??null,thumb:o.thumb||''});
+const isDup=e=>/duplicate|already-exists/i.test(e.message||e.code||'');
+async function gzip(txt){if(!window.CompressionStream)return{u8:new TextEncoder().encode(txt),gz:false};return{u8:new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()),gz:true}}
+async function gunzip(u8,gz){if(!gz)return new TextDecoder().decode(u8);return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
+const CHUNK=900000,FL=()=>fsdb.collection('flights'),US=()=>fsdb.collection('users'),RQ=id=>fsdb.collection('friend_requests').doc(id),FR=(u,o)=>US().doc(u).collection('friends').doc(o);
+const listOf=s=>s.docs.map(fromDoc);
 const cloud={
- mine:()=>q(sb.from('flights').select(COLS).eq('user_id',me.id).order('created_at',{ascending:false}).limit(500)).then(r=>r.map(fromRow)),
- feed:()=>q(sb.from('flights').select(COLS).eq('visibility','public').order('created_at',{ascending:false}).limit(60)).then(r=>r.map(fromRow)),
- ofUsers:async(ids,lim=60)=>ids.length?(await q(sb.from('flights').select(COLS).in('user_id',ids).order('created_at',{ascending:false}).limit(lim))).map(fromRow):[],
- get:async id=>{const r=await q(sb.from('flights').select(COLS+',igc').eq('id',id).maybeSingle());return r&&fromRow(r)},
- insert:(o,vis)=>q(sb.from('flights').insert({...toRow(o),user_id:me.id,hash:o.id,igc:o.igc,visibility:vis||'public'}).select('id').single()),
- update:(id,patch)=>q(sb.from('flights').update(patch).eq('id',id)),
- del:id=>q(sb.from('flights').delete().eq('id',id)),
+ mine:async()=>listOf(await FL().where('user_id','==',me.id).orderBy('created_at','desc').limit(500).get()),
+ feed:async()=>listOf(await FL().where('visibility','==','public').orderBy('created_at','desc').limit(60).get()),
+ ofUser:async(uid,vis,lim=60)=>(await Promise.all(vis.map(v=>FL().where('user_id','==',uid).where('visibility','==',v).orderBy('created_at','desc').limit(lim).get()))).flatMap(listOf).sort((a,b)=>b.added-a.added),
+ ofUsers:async ids=>(await Promise.all(ids.map(id=>cloud.ofUser(id,['public','friends'],20)))).flat().sort((a,b)=>b.added-a.added).slice(0,60),
+ get:async id=>{const ref=FL().doc(id),d=await ref.get();if(!d.exists)return null;const o=fromDoc(d);
+  const parts=(await ref.collection('chunks').get()).docs.sort((a,b)=>+a.id-+b.id).map(c=>c.data().data.toUint8Array());
+  const u8=new Uint8Array(parts.reduce((s,p)=>s+p.length,0));let off=0;for(const p of parts){u8.set(p,off);off+=p.length}
+  o.igc=await gunzip(u8,o.gz);return o},
+ insert:async(o,vis)=>{const id=me.id+'_'+o.id,ref=FL().doc(id);
+  if((await ref.get().catch(()=>null))?.exists)throw new Error('duplicate');
+  const{u8,gz}=await gzip(o.igc),n=Math.ceil(u8.length/CHUNK);if(n>10)throw new Error('Die IGC-Datei ist zu groß');
+  const b=fsdb.batch();b.set(ref,{...toRow(o),user_id:me.id,hash:o.id,visibility:VIS[vis]?vis:'public',owner_name:me.display_name,owner_username:me.username,gz,chunks:n,created_at:TS()});
+  for(let i=0;i<n;i++)b.set(ref.collection('chunks').doc(String(i)),{data:firebase.firestore.Blob.fromUint8Array(u8.slice(i*CHUNK,(i+1)*CHUNK))});
+  await b.commit();return{id}},
+ update:(id,patch)=>FL().doc(id).update(patch),
+ del:async id=>{const ref=FL().doc(id),b=fsdb.batch();(await ref.collection('chunks').get()).docs.forEach(c=>b.delete(c.ref));b.delete(ref);await b.commit()},
 };
-const home=()=>sb?'feed':'flights';
+const home=()=>fb?'feed':'flights';
 const myFlights=()=>me?cloud.mine():dbAll();
 const ownerName=o=>o.owner?(o.owner.display_name||o.owner.username):o.pilot;
-const errBox=e=>`<div class="empty" style="grid-column:1/-1">Fehler beim Laden: ${esc(e.message)}</div>`;
+function errHTML(e){const m=String(e?.message||e),u=m.match(/https:\/\/console\.firebase\.google\.com\/\S+/);
+ return u?`Für diese Ansicht fehlt noch ein Datenbank-Index. <a href="${esc(u[0])}" target="_blank" rel="noopener">Index jetzt in Firebase anlegen</a> (dauert danach 1–3 Minuten).`:/permission/i.test(m)?'Keine Berechtigung (Firestore-Regeln veröffentlicht?).':esc(m)}
+const errBox=e=>`<div class="empty" style="grid-column:1/-1">Fehler beim Laden: ${errHTML(e)}</div>`;
 const loading=el=>{el.innerHTML='<div class="empty" style="grid-column:1/-1">Lade …</div>'};
 function cardHTML(o){const nm=ownerName(o);
  return`<button class="card" type="button" data-id="${esc(o.id)}">
@@ -673,15 +690,15 @@ function cardHTML(o){const nm=ownerName(o);
   <div class="kp"><div><b>${nf(o.points,1)}</b>Punkte</div><div><b>${nf(o.km,1)} km</b>${esc(o.type)}</div><div><b>${nf(o.speed,1)}</b>km/h</div></div></div></button>`}
 const cardsInto=(el,L,empty)=>{el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`};
 
-async function loadMe(session){
- if(!session?.user){me=null;return}const u=session.user,fb=(u.email||'pilot').split('@')[0];let p=null;
- try{p=await q(sb.from('profiles').select('id,username,display_name').eq('id',u.id).maybeSingle())}catch(e){}
- me={id:u.id,email:u.email||'',username:p?.username||fb,display_name:p?.display_name||p?.username||fb};
+async function loadMe(user){
+ if(!user){me=null;return}const fbn=(user.email||'pilot').split('@')[0];let p=null;
+ try{const d=await US().doc(user.uid).get();if(d.exists)p=d.data()}catch(e){}
+ me={id:user.uid,email:user.email||'',username:p?.username||fbn,display_name:p?.display_name||p?.username||fbn};
 }
 function renderHeader(){
- const items=sb?[['feed','Entdecken'],...(me?[['friends','Gefährten']]:[]),['flights',me?'Meine Flüge':'Flugbuch'],['stats','Statistik']]:[['flights','Flüge'],['stats','Statistik']];
+ const items=fb?[['feed','Entdecken'],...(me?[['friends','Gefährten']]:[]),['flights',me?'Meine Flüge':'Flugbuch'],['stats','Statistik']]:[['flights','Flüge'],['stats','Statistik']];
  $('#nav').innerHTML=items.map(([k,l])=>`<a href="#${k}" data-v="${k}">${l}${k==='friends'?'<i class="badge" id="reqBadge" hidden></i>':''}</a>`).join('');
- const a=$('#acct');a.hidden=!sb;
+ const a=$('#acct');a.hidden=!fb;
  if(me){a.href='#account';a.className='chip';a.innerHTML=`<span class="av sm">${esc(initials(me.display_name))}</span><span class="un">${esc(me.username)}</span>`}
  else{a.href='#login';a.className='btn';a.textContent='Anmelden'}
  $('.logo').href='#'+home();markNav();
@@ -693,27 +710,27 @@ function updateReqBadge(n){const b=$('#reqBadge');if(b){b.hidden=!n;b.textConten
 /* Entdecken */
 let feedCache=[];
 async function renderFeed(){const el=$('#feedList');
- if(!sb){el.innerHTML='<div class="empty" style="grid-column:1/-1">Die Online-Funktion ist noch nicht eingerichtet.</div>';return}
+ if(!fb){el.innerHTML='<div class="empty" style="grid-column:1/-1">Die Online-Funktion ist noch nicht eingerichtet.</div>';return}
  loading(el);try{feedCache=await cloud.feed()}catch(e){el.innerHTML=errBox(e);return}filterFeed()}
 function filterFeed(){const s=$('#fq').value.toLowerCase();
  cardsInto($('#feedList'),feedCache.filter(o=>[ownerName(o),o.owner?.username,o.glider,o.pilot,o.cid].join(' ').toLowerCase().includes(s)),feedCache.length?'Keine Flüge passen zur Suche.':'Noch keine öffentlichen Flüge. Lade den ersten hoch!')}
 
 /* Gefährten */
+async function profiles(ids){const P={};await Promise.all(ids.map(async id=>{try{const d=await US().doc(id).get();if(d.exists)P[id]={id,...d.data()}}catch(e){}}));return P}
 async function rels(){
- const rows=await q(sb.from('friendships').select('requester,addressee,status'));
- const other=r=>r.requester===me.id?r.addressee:r.requester,ids=[...new Set(rows.map(other))];
- const ps=ids.length?await q(sb.from('profiles').select('id,username,display_name').in('id',ids)):[];
- const P=Object.fromEntries(ps.map(p=>[p.id,p])),R={friends:[],incoming:[],outgoing:[],st:{}};
- for(const r of rows){const o=other(r),p=P[o];if(!p)continue;
-  if(r.status==='accepted'){if(R.st[o]!=='friend'){R.friends.push(p);R.st[o]='friend'}}
-  else if(R.st[o]==='friend')continue;
-  else if(r.requester===me.id){R.outgoing.push(p);R.st[o]='out'}else{R.incoming.push(p);R.st[o]='in'}}
+ const[fs,inc,out]=await Promise.all([US().doc(me.id).collection('friends').get(),fsdb.collection('friend_requests').where('to','==',me.id).get(),fsdb.collection('friend_requests').where('from','==',me.id).get()]);
+ const R={friends:[],incoming:[],outgoing:[],st:{},reqs:{}},ids=new Set();
+ fs.docs.forEach(d=>{R.st[d.id]='friend';ids.add(d.id)});
+ const addReq=(o,rid,kind)=>{(R.reqs[o]??=[]).push(rid);if(!R.st[o]){R.st[o]=kind;ids.add(o)}};
+ inc.docs.forEach(d=>addReq(d.data().from,d.id,'in'));out.docs.forEach(d=>addReq(d.data().to,d.id,'out'));
+ const P=await profiles([...ids]);
+ for(const id of ids){const p=P[id];if(p)({friend:R.friends,in:R.incoming,out:R.outgoing})[R.st[id]].push(p)}
  return R;
 }
 const prow=(p,acts)=>`<div class="prow"><span class="av">${esc(initials(p.display_name||p.username))}</span><div><a href="#pilot-${esc(p.id)}"><b>${esc(p.display_name||p.username)}</b></a><small>@${esc(p.username)}</small></div>${acts}</div>`;
 const faBtn=(st,id)=>{id=esc(id);return st==='friend'?`<button class="btn sm" data-fa="remove" data-uid="${id}" type="button">Gefährte ✓</button>`:st==='out'?`<button class="btn sm" data-fa="cancel" data-uid="${id}" type="button">Angefragt</button>`:st==='in'?`<button class="btn sm pri" data-fa="accept" data-uid="${id}" type="button">Annehmen</button>`:`<button class="btn sm pri" data-fa="add" data-uid="${id}" type="button">Hinzufügen</button>`};
 async function renderFriends(){
- if(!me){location.hash=sb?'login':'flights';return}
+ if(!me){location.hash=fb?'login':'flights';return}
  const fl=$('#friendFlights');loading(fl);let R;
  try{R=await rels()}catch(e){fl.innerHTML=errBox(e);return}
  relCache=R;updateReqBadge(R.incoming.length);
@@ -726,36 +743,39 @@ async function renderFriends(){
 }
 let searchT=null;
 async function searchPilots(){
- const el=$('#pres'),s=$('#pq').value.replace(/[^\p{L}\p{N}_. -]/gu,'').trim().replace(/\s+/g,'*');
+ const el=$('#pres'),s=$('#pq').value.trim().toLowerCase();
  if(!me||s.length<2){el.innerHTML='';return}
- try{const r=await q(sb.from('profiles').select('id,username,display_name').or(`username.ilike.*${s}*,display_name.ilike.*${s}*`).neq('id',me.id).limit(20));
-  const st=relCache?.st||{};el.innerHTML=r.length?r.map(p=>prow(p,faBtn(st[p.id],p.id))).join(''):'<p class="sub">Kein Pilot gefunden.</p>'}
- catch(e){el.innerHTML=`<p class="sub">${esc(e.message)}</p>`}
+ try{const end=s+'',[a,b]=await Promise.all([US().where('usernameLower','>=',s).where('usernameLower','<=',end).limit(15).get(),US().where('displayLower','>=',s).where('displayLower','<=',end).limit(15).get()]);
+  const M=new Map();[...a.docs,...b.docs].forEach(d=>{if(d.id!==me.id)M.set(d.id,{id:d.id,...d.data()})});
+  const st=relCache?.st||{};el.innerHTML=M.size?[...M.values()].map(p=>prow(p,faBtn(st[p.id],p.id))).join(''):'<p class="sub">Kein Pilot gefunden. Gesucht wird nach dem Anfang von Benutzername oder Name.</p>'}
+ catch(e){el.innerHTML=`<p class="sub">${errHTML(e)}</p>`}
 }
-async function friendAction(b){
- const id=b.dataset.uid,a=b.dataset.fa;if(!me||!UUID.test(id))return;
- if((a==='remove'||a==='cancel')&&!b.dataset.c){b.dataset.c=1;b.textContent=a==='remove'?'Entfernen?':'Zurückziehen?';return}
- b.disabled=true;
- const accept=()=>q(sb.from('friendships').update({status:'accepted'}).eq('requester',id).eq('addressee',me.id));
+async function friendAction(btn){
+ const id=btn.dataset.uid,a=btn.dataset.fa;if(!me||!FID.test(id))return;
+ if((a==='remove'||a==='cancel')&&!btn.dataset.c){btn.dataset.c=1;btn.textContent=a==='remove'?'Entfernen?':'Zurückziehen?';return}
+ btn.disabled=true;
  try{
-  if(a==='add'){if(relCache?.st[id]==='in')await accept();else await q(sb.from('friendships').insert({requester:me.id,addressee:id}))}
-  else if(a==='accept')await accept();
-  else await q(sb.from('friendships').delete().or(`and(requester.eq.${me.id},addressee.eq.${id}),and(requester.eq.${id},addressee.eq.${me.id})`));
-  toast({add:relCache?.st[id]==='in'?'Ihr seid jetzt Gefährten':'Anfrage gesendet',accept:'Ihr seid jetzt Gefährten',decline:'Anfrage abgelehnt',cancel:'Anfrage zurückgezogen',remove:'Gefährte entfernt'}[a]);
- }catch(e){toast(isDup(e)?'Es gibt schon eine Anfrage':'Fehler: '+e.message)}
- route();
+  if(!relCache)relCache=await rels();
+  const st=relCache.st[id],reqs=relCache.reqs[id]||[];
+  if(a==='accept'||(a==='add'&&st==='in')){const b=fsdb.batch();b.set(FR(me.id,id),{since:TS()});b.set(FR(id,me.id),{since:TS()});reqs.forEach(r=>b.delete(RQ(r)));await b.commit();toast('Ihr seid jetzt Gefährten')}
+  else if(a==='add'){await RQ(me.id+'_'+id).set({from:me.id,to:id,created_at:TS()});toast('Anfrage gesendet')}
+  else if(a==='remove'){const b=fsdb.batch();b.delete(FR(me.id,id));b.delete(FR(id,me.id));reqs.forEach(r=>b.delete(RQ(r)));await b.commit();toast('Gefährte entfernt')}
+  else{const b=fsdb.batch();reqs.forEach(r=>b.delete(RQ(r)));await b.commit();toast(a==='decline'?'Anfrage abgelehnt':'Anfrage zurückgezogen')}
+ }catch(e){toast('Fehler: '+trErr(e))}
+ relCache=null;route();
 }
 
 /* Pilotenprofil */
 async function renderPilot(id){
- const v=$('#vPilot');if(!sb||!UUID.test(id)){v.innerHTML='<div class="empty">Pilot nicht gefunden.</div>';return}
+ const v=$('#vPilot');if(!fb||!FID.test(id)){v.innerHTML='<div class="empty">Pilot nicht gefunden.</div>';return}
  v.innerHTML='<div class="empty">Lade …</div>';
  try{
-  const p=await q(sb.from('profiles').select('id,username,display_name,created_at').eq('id',id).maybeSingle());
-  if(!p){v.innerHTML='<div class="empty">Pilot nicht gefunden.</div>';return}
-  const[L,R]=await Promise.all([cloud.ofUsers([id],200),me?rels():null]);if(R)relCache=R;
-  const sum=f=>L.reduce((s,o)=>s+(f(o)||0),0),st=me?(me.id===id?'self':R.st[id]):null,nm=p.display_name||p.username;
-  v.innerHTML=`<div class="phead"><span class="av xl">${esc(initials(nm))}</span><div><h1>${esc(nm)}</h1><p class="sub">@${esc(p.username)} · dabei seit ${new Date(p.created_at).toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</p></div>
+  const d=await US().doc(id).get();if(!d.exists){v.innerHTML='<div class="empty">Pilot nicht gefunden.</div>';return}
+  const p={id,...d.data()},R=me&&me.id!==id?await rels():null;if(R)relCache=R;
+  const st=me?(me.id===id?'self':R.st[id]):null,nm=p.display_name||p.username;
+  const L=st==='self'?await cloud.mine():await cloud.ofUser(id,st==='friend'?['public','friends']:['public'],200);
+  const sum=f=>L.reduce((s,o)=>s+(f(o)||0),0),since=p.created_at?.toDate?.();
+  v.innerHTML=`<div class="phead"><span class="av xl">${esc(initials(nm))}</span><div><h1>${esc(nm)}</h1><p class="sub">@${esc(p.username)}${since?' · dabei seit '+since.toLocaleDateString('de-DE',{month:'long',year:'numeric'}):''}</p></div>
    ${st==='self'?'<a class="btn" href="#account">Profil bearbeiten</a>':me?faBtn(st,id):'<a class="btn pri" href="#login">Anmelden, um Gefährten zu werden</a>'}</div>
    <div class="tiles"><div class="tile"><span>Flüge</span><b>${L.length}</b></div><div class="tile"><span>Flugzeit</span><b>${nf(sum(o=>o.dur)/3600,1)} h</b></div><div class="tile"><span>Wertungsstrecke</span><b>${nf(sum(o=>o.km),0)} km</b></div><div class="tile"><span>Bester Flug</span><b>${nf(Math.max(0,...L.map(o=>o.points||0)),1)} P</b></div></div>
    <h2>Flüge</h2><div class="grid" id="pList"></div>`;
@@ -772,37 +792,38 @@ function setAuthMode(m){authMode=m;
  $('#authTitle').textContent={in:'Anmelden',up:'Konto erstellen',reset:'Passwort zurücksetzen'}[m];
  $('#aPw').autocomplete=m==='up'?'new-password':'current-password';$('#aMsg').textContent='';
 }
-const trErr=m=>/Invalid login/i.test(m)?'E-Mail oder Passwort ist falsch.':/not confirmed/i.test(m)?'Bitte bestätige zuerst deine E-Mail-Adresse über den Link in der E-Mail.':/already (been )?registered/i.test(m)?'Für diese E-Mail gibt es schon ein Konto.':/rate limit|too many/i.test(m)?'Zu viele Versuche. Bitte kurz warten.':/Password should|weak/i.test(m)?'Das Passwort ist zu kurz oder zu einfach.':m;
+function trErr(e){const c=e?.code||'',m=e?.message||String(e);
+ return/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)?'E-Mail oder Passwort ist falsch.':c.includes('email-already-in-use')?'Für diese E-Mail gibt es schon ein Konto.':c.includes('weak-password')?'Das Passwort braucht mindestens 6 Zeichen.':c.includes('invalid-email')?'Die E-Mail-Adresse ist ungültig.':c.includes('too-many-requests')?'Zu viele Versuche. Bitte kurz warten.':c.includes('network-request-failed')?'Keine Verbindung zum Server.':c.includes('requires-recent-login')?'Bitte einmal ab- und wieder anmelden und es dann erneut versuchen.':c.includes('operation-not-allowed')?'Anmeldung mit E-Mail ist in Firebase noch nicht aktiviert.':/permission/i.test(c+m)?'Keine Berechtigung (Firestore-Regeln veröffentlicht?).':m}
 $('#authMode').onclick=e=>{const b=e.target.closest('button');if(b)setAuthMode(b.dataset.m)};
 $('#aForgot').onclick=()=>setAuthMode('reset');
 $('#authForm').onsubmit=async e=>{
  e.preventDefault();const msg=$('#aMsg'),go=$('#aGo'),mail=$('#aMail').value.trim(),pw=$('#aPw').value;
  const say=(t,ok)=>{msg.className='msg '+(ok?'ok':'bad');msg.textContent=t};
- if(!sb)return;if(!/^\S+@\S+\.\S+$/.test(mail))return say('Bitte eine gültige E-Mail-Adresse eingeben.');
+ if(!fb)return;if(!/^\S+@\S+\.\S+$/.test(mail))return say('Bitte eine gültige E-Mail-Adresse eingeben.');
  go.disabled=true;
  try{
-  const back=location.origin+location.pathname;
-  if(authMode==='reset'){await q(sb.auth.resetPasswordForEmail(mail,{redirectTo:back}));say('Wenn es ein Konto mit dieser Adresse gibt, ist jetzt eine E-Mail mit einem Link unterwegs.',true)}
-  else if(authMode==='in'){if(!pw)throw new Error('Bitte das Passwort eingeben.');await q(sb.auth.signInWithPassword({email:mail,password:pw}));toast('Willkommen zurück!');location.hash='feed'}
+  if(authMode==='reset'){await auth.sendPasswordResetEmail(mail);say('Wenn es ein Konto mit dieser Adresse gibt, ist jetzt eine E-Mail mit einem Link unterwegs.',true)}
+  else if(authMode==='in'){if(!pw)throw new Error('Bitte das Passwort eingeben.');await auth.signInWithEmailAndPassword(mail,pw);toast('Willkommen zurück!');location.hash='feed'}
   else{
-   const u=$('#aUser').value.trim(),dn=$('#aName').value.trim();
+   const u=$('#aUser').value.trim(),dn=$('#aName').value.trim()||u,lower=u.toLowerCase();
    if(!/^[A-Za-z0-9_.-]{3,24}$/.test(u))throw new Error('Benutzername: 3 bis 24 Zeichen, nur Buchstaben, Ziffern und _ . -');
    if(pw.length<6)throw new Error('Das Passwort braucht mindestens 6 Zeichen.');
-   const taken=await q(sb.from('profiles').select('id').ilike('username',u.replace(/[_%\\]/g,'\\$&')).limit(1));
-   if(taken.length)throw new Error('Dieser Benutzername ist schon vergeben.');
-   const d=await q(sb.auth.signUp({email:mail,password:pw,options:{data:{username:u,display_name:dn||u},emailRedirectTo:back}}));
-   if(d.session){toast('Konto erstellt. Willkommen!');location.hash='flights'}
-   else say('Fast geschafft: Bitte bestätige deine E-Mail-Adresse über den Link, den wir dir geschickt haben. Danach kannst du dich anmelden.',true);
+   if((await fsdb.collection('usernames').doc(lower).get()).exists)throw new Error('Dieser Benutzername ist schon vergeben.');
+   registering=true;let cred;
+   try{cred=await auth.createUserWithEmailAndPassword(mail,pw);
+    const b=fsdb.batch();b.set(US().doc(cred.user.uid),{username:u,usernameLower:lower,display_name:dn.slice(0,60),displayLower:dn.slice(0,60).toLowerCase(),created_at:TS()});b.set(fsdb.collection('usernames').doc(lower),{uid:cred.user.uid});
+    try{await b.commit()}catch(err){await cred.user.delete().catch(()=>{});throw err}
+   }finally{registering=false}
+   await onUser(auth.currentUser);toast('Konto erstellt. Willkommen!');location.hash='flights';
   }
- }catch(err){say(trErr(err.message))}finally{go.disabled=false}
+ }catch(err){say(trErr(err))}finally{go.disabled=false}
 };
 
 /* Konto */
 async function renderAccount(){
- if(!me){location.hash=sb?'login':'flights';return}
+ if(!me){location.hash=fb?'login':'flights';return}
  const loc=await dbAll(),opts=Object.entries(VIS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
- $('#acctBox').innerHTML=`${recovery?'<div class="banner"><span>Lege jetzt ein neues Passwort fest.</span></div>':''}
- <div class="box"><div class="who"><span class="av">${esc(initials(me.display_name))}</span><div><b>${esc(me.display_name)}</b><small>@${esc(me.username)} · ${esc(me.email)}</small></div></div>
+ $('#acctBox').innerHTML=`<div class="box"><div class="who"><span class="av">${esc(initials(me.display_name))}</span><div><b>${esc(me.display_name)}</b><small>@${esc(me.username)} · ${esc(me.email)}</small></div></div>
   <label class="fld" style="margin-top:16px">Anzeigename<input id="dn" value="${esc(me.display_name)}" maxlength="60"></label>
   <div class="row"><button class="btn pri" id="saveDn" type="button">Speichern</button><a class="btn" href="#pilot-${esc(me.id)}">Mein Profil ansehen</a></div></div>
  <div class="box"><h2>Passwort ändern</h2><label class="fld">Neues Passwort<input id="npw" type="password" autocomplete="new-password"></label><button class="btn" id="savePw" type="button">Passwort speichern</button></div>
@@ -812,16 +833,19 @@ async function renderAccount(){
 async function migrate(btn){
  const loc=await dbAll(),vis=($('#vis2')||$('#vis')).value;let n=0,d=0;btn.disabled=true;
  for(const o of loc){btn.textContent=`Übertrage ${n+d+1} von ${loc.length} …`;
-  try{await cloud.insert(o,vis);n++;await dbDel(o.id)}catch(e){if(isDup(e)){d++;await dbDel(o.id)}else{toast('Fehler: '+e.message);break}}}
+  try{await cloud.insert(o,vis);n++;await dbDel(o.id)}catch(e){if(isDup(e)){d++;await dbDel(o.id)}else{toast('Fehler: '+trErr(e));break}}}
  toast(`${n} Flug${n===1?'':'e'} übertragen${d?`, ${d} waren schon im Konto`:''}`);route();
 }
 $('#vAccount').addEventListener('click',async e=>{
  const id=e.target.id;
  try{
-  if(id==='saveDn'){const v=$('#dn').value.trim();if(!v)return toast('Bitte einen Namen eingeben');await q(sb.from('profiles').update({display_name:v}).eq('id',me.id));me.display_name=v;renderHeader();renderAccount();toast('Gespeichert')}
-  if(id==='savePw'){const v=$('#npw').value;if(v.length<6)return toast('Mindestens 6 Zeichen');await q(sb.auth.updateUser({password:v}));recovery=false;renderAccount();toast('Passwort geändert')}
-  if(id==='logout'){await sb.auth.signOut();toast('Abgemeldet');location.hash=home()}
- }catch(err){toast('Fehler: '+trErr(err.message))}
+  if(id==='saveDn'){const v=$('#dn').value.trim().slice(0,60);if(!v)return toast('Bitte einen Namen eingeben');
+   await US().doc(me.id).update({display_name:v,displayLower:v.toLowerCase()});
+   const mine=await FL().where('user_id','==',me.id).get();for(let i=0;i<mine.docs.length;i+=400){const b=fsdb.batch();mine.docs.slice(i,i+400).forEach(d=>b.update(d.ref,{owner_name:v}));await b.commit()}
+   me.display_name=v;renderHeader();renderAccount();toast('Gespeichert')}
+  if(id==='savePw'){const v=$('#npw').value;if(v.length<6)return toast('Mindestens 6 Zeichen');await auth.currentUser.updatePassword(v);renderAccount();toast('Passwort geändert')}
+  if(id==='logout'){await auth.signOut();toast('Abgemeldet');location.hash=home()}
+ }catch(err){toast('Fehler: '+trErr(err))}
 });
 document.addEventListener('click',e=>{
  const c=e.target.closest('.card[data-id]');if(c){location.hash='flight-'+c.dataset.id;return}
@@ -832,6 +856,12 @@ $('#fq').oninput=filterFeed;
 $('#pq').oninput=()=>{clearTimeout(searchT);searchT=setTimeout(searchPilots,300)};
 try{const v=localStorage.getItem('sg-vis');if(VIS[v])$('#vis').value=v}catch(e){}
 $('#vis').onchange=e=>{try{localStorage.setItem('sg-vis',e.target.value)}catch(_){}};
+let booted=false;
+async function onUser(user){
+ const prev=me?.id;await loadMe(user);if(!me)relCache=null;renderHeader();
+ if(!booted||prev!==me?.id){booted=true;route()}
+ if(me)rels().then(R=>{relCache=R;updateReqBadge(R.incoming.length)}).catch(()=>{});
+}
 
 /* ---------- Routing, Upload ---------- */
 const VIEWS={flights:'#vFlights',stats:'#vStats',feed:'#vFeed',friends:'#vFriends',login:'#vLogin',account:'#vAccount'};
@@ -843,7 +873,7 @@ async function route(){
  document.body.style.overflow=isF&&innerWidth>900?'hidden':'';
  if(!isF)stop();
  if(h==='flights')renderList();else if(h==='stats')renderStats();else if(h==='feed')renderFeed();else if(h==='friends')renderFriends();
- else if(h==='login'){if(me){location.hash='account';return}$('#authBox').hidden=!sb;$('#noCloud').hidden=!!sb;setAuthMode('in');$('#aPw').value=''}
+ else if(h==='login'){if(me){location.hash='account';return}$('#authBox').hidden=!fb;$('#noCloud').hidden=!!fb;setAuthMode('in');$('#aPw').value=''}
  else if(h==='account')renderAccount();else if(isP)renderPilot(h.slice(6));else openFlight(h.slice(7));
 }
 addEventListener('hashchange',route);
@@ -856,16 +886,8 @@ addEventListener('dragenter',e=>{if(e.dataTransfer?.types?.includes('Files')){dc
 addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('#dz').hidden=true;$('#drop').classList.remove('over')}});
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();dc=0;$('#dz').hidden=true;$('#drop').classList.remove('over');const f=[...(e.dataTransfer?.files||[])].filter(f=>/\.igc$/i.test(f.name));if(f.length)addFiles(f);else toast('Bitte .igc-Dateien ablegen')});
-let booted=false;
-if(sb){
- sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
-  const prev=me?.id;await loadMe(session);if(!me)relCache=null;renderHeader();
-  if(ev==='PASSWORD_RECOVERY'){recovery=true;location.hash='account'}
-  if(!booted||prev!==me?.id||ev==='PASSWORD_RECOVERY'){booted=true;route()}
-  if(me)rels().then(R=>{relCache=R;updateReqBadge(R.incoming.length)}).catch(()=>{});
- },0)});
- setTimeout(()=>{if(!booted){booted=true;renderHeader();route()}},3000);
-}else{renderHeader();route()}
+if(fb){auth.onAuthStateChanged(u=>{if(!registering)onUser(u)});setTimeout(()=>{if(!booted){booted=true;renderHeader();route()}},4000)}
+else{renderHeader();route()}
 }
 </script>
 </body>

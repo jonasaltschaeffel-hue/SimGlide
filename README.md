@@ -1,6 +1,6 @@
 # SimGlide – Flugbuch für Condor-IGC-Dateien
 
-Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung läuft sie komplett im Browser (Flüge in der IndexedDB). Mit der Online-Funktion (Supabase) gibt es Konten, online gespeicherte Flüge und Gefährten.
+Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung läuft sie komplett im Browser (Flüge in der IndexedDB). Mit der Online-Funktion (Firebase) gibt es Konten, online gespeicherte Flüge und Gefährten.
 
 ## Starten
 - `index.html` doppelklicken (öffnet sich im Browser), oder
@@ -21,13 +21,33 @@ Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung
 - **Entdecken**: die neuesten öffentlichen Flüge aller Piloten, auch ohne Anmeldung.
 - **Gefährten**: Piloten suchen, Anfrage senden, annehmen oder ablehnen; eigene Seite mit den Flügen deiner Gefährten; Pilotenprofile mit Statistik.
 
-## Online-Funktion einrichten (einmalig, ca. 10 Minuten)
+## Online-Funktion einrichten (Firebase, einmalig ca. 10 Minuten)
 
-1. Auf https://supabase.com kostenlos registrieren und ein **neues Projekt** anlegen (Region z. B. Frankfurt). Das Datenbank-Passwort gut aufheben.
-2. Im Projekt links **SQL Editor** öffnen, den kompletten Inhalt von [`supabase/schema.sql`](supabase/schema.sql) einfügen und **Run** klicken. Das legt Tabellen und Zugriffsregeln an.
-3. **Authentication → URL Configuration**: als *Site URL* die Adresse der App eintragen, z. B. `https://jonasaltschaeffel-hue.github.io/SimGlide/`, und dieselbe Adresse unter *Redirect URLs* hinzufügen. Sonst führen die Links in Bestätigungs- und Passwort-Mails ins Leere.
-4. **Authentication → Sign In / Providers → Email**: Ist *Confirm email* an, muss jeder neue Pilot seine E-Mail bestätigen. Der eingebaute Mailversand von Supabase schafft nur wenige Mails pro Stunde. Für den Anfang ist es am einfachsten, *Confirm email* auszuschalten.
-5. **Project Settings → API** (bzw. *Data API* / *API Keys*): die *Project URL* und den öffentlichen **anon**- bzw. **publishable**-Schlüssel kopieren und in [`config.js`](config.js) eintragen. Niemals den *service_role*- bzw. *secret*-Schlüssel verwenden.
-6. `config.js` committen. Sobald GitHub Pages neu gebaut hat, erscheinen in der App *Entdecken*, *Gefährten* und *Anmelden*.
+Der kostenlose Firebase-Tarif („Spark“) reicht völlig aus. Eine Kreditkarte ist nicht nötig.
 
-Der anon-/publishable-Schlüssel darf öffentlich im Repo stehen: Was jeder sehen und ändern darf, regeln die Zugriffsregeln in `schema.sql` (Row Level Security). Private Flüge sieht nur der Besitzer, „Nur Gefährten“-Flüge nur bestätigte Gefährten.
+1. **Projekt anlegen:** https://console.firebase.google.com öffnen, **Projekt hinzufügen**, Namen vergeben (z. B. `simglide`). Google Analytics wird nicht gebraucht.
+2. **Anmeldung aktivieren:** links **Build → Authentication → Jetzt starten**, unter *Anmeldemethode* **E-Mail-Adresse/Passwort** aktivieren und speichern.
+3. **Domain erlauben:** **Authentication → Einstellungen → Autorisierte Domains → Domain hinzufügen:** `jonasaltschaeffel-hue.github.io`
+4. **Datenbank anlegen:** **Build → Firestore Database → Datenbank erstellen**, Standort in Europa wählen (z. B. `eur3` oder `europe-west3` Frankfurt), **im Produktionsmodus starten**.
+5. **Regeln:** in Firestore den Reiter **Regeln** öffnen, alles löschen, den kompletten Inhalt von [`firestore.rules`](firestore.rules) einfügen und **Veröffentlichen**.
+6. **Indexe:** im Reiter **Indexe → Zusammengesetzt → Index hinzufügen** diese drei anlegen (Sammlung jeweils `flights`, Abfragebereich *Sammlung*):
+
+   | Feld 1 | Feld 2 | Feld 3 |
+   |---|---|---|
+   | `visibility` aufsteigend | `created_at` absteigend | |
+   | `user_id` aufsteigend | `created_at` absteigend | |
+   | `user_id` aufsteigend | `visibility` aufsteigend | `created_at` absteigend |
+
+   Wird einer vergessen, zeigt die App an der Stelle einen Link „Index jetzt in Firebase anlegen“.
+7. **Web-App registrieren:** Zahnrad → **Projekteinstellungen → Allgemein → Meine Apps → Web (`</>`)**, Spitznamen vergeben, *Firebase Hosting* nicht ankreuzen, **App registrieren**. Das angezeigte Objekt `firebaseConfig` in [`config.js`](config.js) bei `firebase:` einsetzen und committen.
+
+Nach ein bis zwei Minuten (GitHub Pages) erscheinen in der App *Entdecken*, *Gefährten* und *Anmelden*.
+
+Die Werte in `config.js` sind öffentlich und dürfen im Repo stehen. Was jeder lesen und schreiben darf, regelt [`firestore.rules`](firestore.rules): Private Flüge sieht nur der Besitzer, „Nur Gefährten“-Flüge nur bestätigte Gefährten, und niemand kann fremde Flüge ändern oder löschen.
+
+Wer die Firebase-Kommandozeile nutzt, kann Schritte 5 und 6 auch mit `firebase deploy --only firestore` erledigen (`firebase.json` und `firestore.indexes.json` liegen bei).
+
+### Speicherung
+
+- Konten: Firebase Authentication (E-Mail und Passwort)
+- Profile, Flüge, Gefährten: Firestore. Die IGC-Datei wird komprimiert in Teilen unter `flights/{id}/chunks` abgelegt, die Kennzahlen für Listen direkt im Flugdokument.

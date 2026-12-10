@@ -1,9 +1,16 @@
-// SimGlide Online-Konfiguration
-// Trage hier die Werte aus deinem Supabase-Projekt ein (Project Settings → API / Data API):
-//   supabaseUrl: "Project URL", z. B. https://abcdefgh.supabase.co
-//   supabaseKey: der öffentliche "anon"- bzw. "publishable"-Schlüssel (NICHT der service_role-/secret-Schlüssel!)
-// Leer gelassen läuft SimGlide ohne Konten: Flüge werden dann nur im Browser gespeichert.
+// SimGlide Online-Konfiguration (Firebase)
+// Firebase-Konsole → Projekteinstellungen (Zahnrad) → Allgemein → "Meine Apps" → Web-App → SDK-Einrichtung → "Konfiguration".
+// Das Objekt "firebaseConfig" hier einfügen. Diese Werte sind öffentlich und dürfen im Repo stehen;
+// geschützt werden die Daten durch die Regeln in firestore.rules.
+// Bleibt "firebase" auf null, läuft SimGlide ohne Konten (Flüge nur im Browser).
 window.SIMGLIDE_CONFIG = {
-  supabaseUrl: "",
-  supabaseKey: ""
+  firebase: null
+  // firebase: {
+  //   apiKey: "...",
+  //   authDomain: "dein-projekt.firebaseapp.com",
+  //   projectId: "dein-projekt",
+  //   storageBucket: "dein-projekt.firebasestorage.app",
+  //   messagingSenderId: "...",
+  //   appId: "..."
+  // }
 };
