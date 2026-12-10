@@ -127,37 +127,92 @@ tbody tr:hover{background:var(--soft)}
 .toast{position:fixed;bottom:18px;left:50%;transform:translateX(-50%);background:var(--head);color:#fff;padding:10px 16px;border-radius:10px;z-index:3000;font-size:14px;max-width:92vw}
 .gl{background:none;border:0}
 .leaflet-container{font:inherit}
+nav{overflow-x:auto;scrollbar-width:none}nav a{flex:none}
+.badge{display:inline-block;min-width:18px;height:18px;line-height:18px;border-radius:9px;background:#e5484d;color:#fff;font-size:11px;font-style:normal;text-align:center;margin-left:6px;padding:0 5px}
+.chip{display:flex;align-items:center;gap:8px;color:#fff;text-decoration:none;font-weight:600;font-size:14px;padding:4px 8px;border-radius:8px;flex:none}.chip:hover{background:#ffffff14}
+.av.sm{width:30px;height:30px;font-size:12px}.av.xl{width:72px;height:72px;font-size:26px}
+.narrow{max-width:520px}
+.fld{display:grid;gap:5px;font-weight:600;font-size:14px;margin-bottom:14px}.fld input{width:100%}
+.btn.wide{width:100%;justify-content:center;min-height:44px}
+.btn.sm{min-height:34px;padding:0 12px;font-size:13px;flex:none}
+.link{background:none;border:0;color:var(--acc);cursor:pointer;padding:10px 0;font-weight:600}
+.msg{margin:6px 0 0;font-size:14px}.msg.bad{color:light-dark(#b42318,#f39b94)}.msg.ok{color:light-dark(#137a3a,#6fd99a)}
+.cols{display:grid;grid-template-columns:minmax(0,1fr) 340px;gap:22px;align-items:start}
+.prow{display:flex;gap:10px;align-items:center;padding:9px 0;border-bottom:1px solid var(--line)}.prow:last-child{border-bottom:0}.prow>div{flex:1}.prow a{color:inherit;text-decoration:none}.prow a:hover b{color:var(--acc)}.prow small{display:block;color:var(--mute);font-size:12px}
+#pres{margin-top:8px}
+.banner{display:flex;gap:12px;align-items:center;flex-wrap:wrap;justify-content:space-between;background:var(--acc2);border:1px solid var(--line);border-radius:12px;padding:12px 14px;margin-bottom:14px;font-size:14px}
+.phead{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.phead>div{flex:1 1 220px}
+.owner{font-size:13px;color:var(--mute);margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.owner select{min-height:32px;font-size:13px}
+.vis{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
 @media(max-width:900px){
+ .cols{grid-template-columns:1fr}
  .fv{grid-template-columns:1fr;grid-template-rows:55vh 250px auto;grid-template-areas:"map" "chart" "side";height:auto}
  .side{border-right:0;overflow:visible}
  nav a{padding:8px}
 }
-@media(max-width:600px){.logo span{display:none}.drop{padding:18px}.big b{font-size:19px}.mapctl{max-width:170px;padding:8px}.clock{margin-left:0}}
+@media(max-width:700px){header{flex-wrap:wrap;height:auto;padding-block:8px 4px;row-gap:2px}.logo{flex:1}nav{order:3;flex-basis:100%;margin:0 -8px}}
+@media(max-width:600px){.chip .un{display:none}header{gap:10px}#upBtn{padding:0 12px}.drop{padding:18px}.big b{font-size:19px}.mapctl{max-width:170px;padding:8px}.clock{margin-left:0}}
 @media(prefers-reduced-motion:reduce){.card{transition:none}}
 </style>
 </head>
 <body>
 <header>
  <a class="logo" href="#flights"><svg viewBox="0 0 32 32" aria-hidden="true"><circle cx="16" cy="16" r="15" fill="#0b7dda"/><path d="M3 15.5c5 .3 9 .8 12.2 1.6l1.8-4 1.6 4.1c3.3-.8 7.4-1.4 10.4-1.7-3 1-6.7 2-10.1 2.7l.8 5.3 2.4.6v1.1l-4.1-.6-4.1.6v-1.1l2.4-.6.8-5.3C13.4 17.6 7.8 16.6 3 15.5z" fill="#fff"/></svg><span>SimGlide</span></a>
- <nav><a href="#flights" data-v="flights">Flüge</a><a href="#stats" data-v="stats">Statistik</a></nav>
+ <nav id="nav"></nav>
  <button class="btn pri" id="upBtn" type="button">Hochladen</button>
+ <a class="btn" id="acct" href="#login" hidden>Anmelden</a>
  <input type="file" id="file" accept=".igc,.IGC" multiple hidden>
 </header>
 <main>
  <section id="vFlights" class="wrap">
-  <h1>Flugbuch</h1>
+  <h1 id="lTitle">Flugbuch</h1>
   <p class="sub">Condor-Flüge als IGC hochladen, auf der Karte ansehen und auswerten.</p>
   <div class="drop" id="drop">
    <svg viewBox="0 0 54 54" aria-hidden="true"><rect x="1" y="1" width="52" height="52" rx="12" fill="none" stroke="currentColor" stroke-opacity=".25" stroke-width="2"/><path d="M27 36V18m-8 8 8-8 8 8" stroke="#0b7dda" stroke-width="3" fill="none" stroke-linecap="round" stroke-linejoin="round"/></svg>
    <div><b>IGC-Dateien hierher ziehen</b><span class="sub">Condor speichert sie unter Dokumente\Condor3 (bzw. Condor2) \FlightTracks. Mehrere Dateien gleichzeitig sind möglich.</span></div>
    <button class="btn pri" type="button" id="up2">Dateien wählen</button>
    <button class="btn" type="button" id="demo">Beispielflug laden</button>
+   <label class="vis" id="visRow" hidden>Sichtbarkeit <select id="vis"><option value="public">Öffentlich</option><option value="friends">Nur Gefährten</option><option value="private">Privat</option></select></label>
   </div>
+  <div class="banner" id="localBanner" hidden></div>
   <div class="bar"><input id="q" type="search" placeholder="Pilot, Flugzeug, Kennzeichen oder Datei suchen" aria-label="Suche">
    <select id="sort" aria-label="Sortierung"><option value="date">Neueste zuerst</option><option value="points">Meiste Punkte</option><option value="dist">Längste Strecke</option><option value="speed">Schnellste</option></select></div>
   <div id="list" class="grid"></div>
  </section>
  <section id="vStats" class="wrap" hidden></section>
+ <section id="vFeed" class="wrap" hidden>
+  <h1>Entdecken</h1><p class="sub">Die neuesten öffentlichen Flüge aller Piloten.</p>
+  <div class="bar" style="margin-top:16px"><input id="fq" type="search" placeholder="Pilot oder Flugzeug suchen" aria-label="Flüge suchen"></div>
+  <div id="feedList" class="grid"></div>
+ </section>
+ <section id="vFriends" class="wrap" hidden>
+  <div class="cols">
+   <div><h1>Gefährten</h1><p class="sub">Die neuesten Flüge deiner Gefährten.</p><div id="friendFlights" class="grid" style="margin-top:16px"></div></div>
+   <aside>
+    <div class="box"><h2>Piloten finden</h2><input id="pq" type="search" placeholder="Name oder Benutzername" aria-label="Piloten suchen" style="width:100%"><div id="pres"></div></div>
+    <div class="box" id="reqBox" hidden></div>
+    <div class="box" id="friendBox"></div>
+   </aside>
+  </div>
+ </section>
+ <section id="vPilot" class="wrap" hidden></section>
+ <section id="vLogin" class="wrap narrow" hidden>
+  <div class="box" id="noCloud"><h1>Online-Funktion</h1><p class="sub">Für Konten muss die Datenbank einmal eingerichtet werden (README, Abschnitt „Online-Funktion einrichten“). Bis dahin werden Flüge nur in diesem Browser gespeichert.</p></div>
+  <div class="box" id="authBox">
+   <h1 id="authTitle">Anmelden</h1>
+   <div class="seg" id="authMode" style="margin:12px 0 18px"><button data-m="in" class="on" type="button">Anmelden</button><button data-m="up" type="button">Registrieren</button></div>
+   <form id="authForm" novalidate>
+    <label class="fld up" hidden>Benutzername<input id="aUser" autocomplete="username" maxlength="24" placeholder="z. B. max_segler"></label>
+    <label class="fld up" hidden>Anzeigename<input id="aName" autocomplete="name" maxlength="60" placeholder="z. B. Max Mustermann"></label>
+    <label class="fld">E-Mail<input id="aMail" type="email" autocomplete="email" required></label>
+    <label class="fld" id="pwF">Passwort<input id="aPw" type="password" autocomplete="current-password"></label>
+    <button class="btn pri wide" type="submit" id="aGo">Anmelden</button>
+    <button class="link" type="button" id="aForgot">Passwort vergessen?</button>
+    <p class="msg" id="aMsg" role="status"></p>
+   </form>
+  </div>
+ </section>
+ <section id="vAccount" class="wrap narrow" hidden><h1 style="margin-bottom:16px">Konto</h1><div id="acctBox"></div></section>
  <section id="vFlight" class="fv" hidden>
   <aside class="side" id="side"></aside>
   <div class="mapw"><div id="map"></div>
@@ -187,6 +242,8 @@ tbody tr:hover{background:var(--soft)}
 <div class="dz" id="dz" hidden>IGC-Dateien loslassen zum Hochladen</div>
 <div class="toast" id="toast" hidden></div>
 <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2.119.2/dist/umd/supabase.js"></script>
+<script src="config.js"></script>
 <script>
 {
 const $=s=>document.querySelector(s);
@@ -347,31 +404,36 @@ const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h
 
 function meta(F,o){const b=F.best;return{...o,pilot:o.pilot??F.h.pilot??'Unbekannt',glider:F.h.glider||'Unbekannt',reg:F.h.reg||'',cid:F.h.cid||'',date:F.h.date||'',dur:F.stats.dur,km:b.km,type:b.type,points:b.points,speed:b.speed,index:F.index,thumb:thumbPath(F),task:F.taskRes?.done?F.taskRes.speed:null}}
 async function addFiles(files){
- let ok=0,last=null;
+ let ok=0,last=null,dup=0;const vis=$('#vis').value;
  for(const f of files){
-  try{const txt=await f.text();const id=hash(txt);const p=parseIGC(txt);const F=analyze(p);
-   const o=meta(F,{id,name:f.name,igc:txt,added:Date.now()});await dbPut(o);ok++;last=id}
+  try{const txt=await f.text();const id=hash(txt);const F=analyze(parseIGC(txt));
+   const o=meta(F,{id,name:f.name,igc:txt,added:Date.now()});
+   if(me){try{const r=await cloud.insert(o,vis);last=r.id;ok++}catch(e){if(isDup(e)){dup++;continue}throw e}}
+   else{await dbPut(o);ok++;last=id}}
   catch(e){toast(`${f.name}: ${e.message}`)}
  }
- if(ok){toast(`${ok} Flug${ok>1?'e':''} hochgeladen`);if(ok===1)location.hash='flight-'+last;else{location.hash='flights';route()}}
+ if(dup&&!ok)toast(dup>1?`${dup} Flüge sind schon in deinem Konto`:'Dieser Flug ist schon in deinem Konto');
+ if(ok){toast(`${ok} Flug${ok>1?'e':''} ${me?'in dein Konto ':''}hochgeladen${dup?`, ${dup} schon vorhanden`:''}${sb&&!me?' (nur in diesem Browser: melde dich an, um online zu speichern)':''}`);
+  if(ok===1)location.hash='flight-'+last;else if(location.hash==='#flights')route();else location.hash='flights'}
 }
 
 /* ---------- Flugbuch ---------- */
 async function renderList(){
- const all=await dbAll(),q=$('#q').value.toLowerCase(),so=$('#sort').value;
- let L=all.filter(o=>[o.pilot,o.glider,o.reg,o.cid,o.name].join(' ').toLowerCase().includes(q));
+ $('#lTitle').textContent=me?'Meine Flüge':'Flugbuch';$('#visRow').hidden=!me;
+ const el=$('#list'),b=$('#localBanner');let all;
+ try{all=await myFlights()}catch(e){el.innerHTML=errBox(e);return}
+ if(me){const loc=await dbAll();b.hidden=!loc.length;if(loc.length)b.innerHTML=`<span>${loc.length} Flug${loc.length>1?'e sind':' ist'} nur in diesem Browser gespeichert.</span><button class="btn pri" type="button" id="migrate">In mein Konto übertragen</button>`}
+ else{b.hidden=!sb;if(sb)b.innerHTML='<span>Du bist nicht angemeldet: Flüge werden nur in diesem Browser gespeichert.</span><a class="btn pri" href="#login">Anmelden oder registrieren</a>'}
+ const s=$('#q').value.toLowerCase(),so=$('#sort').value;
+ let L=all.filter(o=>[o.pilot,o.glider,o.reg,o.cid,o.name].join(' ').toLowerCase().includes(s));
  const key={date:o=>(o.date||'')+String(o.added).padStart(15,'0'),points:o=>o.points,dist:o=>o.km,speed:o=>o.speed||0}[so];
  L.sort((a,b)=>{const A=key(a),B=key(b);return A<B?1:A>B?-1:0});
- $('#list').innerHTML=L.length?L.map(o=>`<button class="card" type="button" data-id="${esc(o.id)}">
-  <svg class="thumb" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="${esc(o.thumb)}"/></svg>
-  <div class="cb"><div class="who"><span class="av">${esc(initials(o.pilot))}</span><div><b>${esc(o.pilot)}</b><small>${esc(o.glider)}${o.cid?' · '+esc(o.cid):''} · ${esc(fdate(o.date))}</small></div></div>
-  <div class="kp"><div><b>${nf(o.points,1)}</b>Punkte</div><div><b>${nf(o.km,1)} km</b>${esc(o.type)}</div><div><b>${nf(o.speed,1)}</b>km/h</div></div></div></button>`).join('')
-  :`<div class="empty" style="grid-column:1/-1">${all.length?'Keine Flüge passen zur Suche.':'Noch keine Flüge. Lade eine IGC-Datei aus Condor hoch oder öffne den Beispielflug.'}</div>`;
+ cardsInto(el,L,all.length?'Keine Flüge passen zur Suche.':'Noch keine Flüge. Lade eine IGC-Datei aus Condor hoch oder öffne den Beispielflug.');
 }
 
 /* ---------- Statistik ---------- */
 async function renderStats(){
- const all=await dbAll(),v=$('#vStats');
+ const v=$('#vStats');let all;try{all=await myFlights()}catch(e){v.innerHTML=errBox(e);return}
  if(!all.length){v.innerHTML='<h1>Statistik</h1><div class="empty">Noch keine Flüge vorhanden.</div>';return}
  const sum=(a,f)=>a.reduce((s,o)=>s+(f(o)||0),0);
  const grp=k=>{const m={};all.forEach(o=>{const g=m[o[k]]??={name:o[k],n:0,h:0,km:0,pts:0,best:0};g.n++;g.h+=o.dur/3600;g.km+=o.km;g.pts+=o.points;g.best=Math.max(g.best,o.points)});return Object.values(m).sort((a,b)=>b.pts-a.pts)};
@@ -379,7 +441,7 @@ async function renderStats(){
  const mk=Object.keys(mon).sort().slice(-12),mm=Math.max(...mk.map(k=>mon[k]),1);
  const tb=(rows,first)=>`<div class="scroll"><table><thead><tr><th>${first}</th><th>Flüge</th><th>Stunden</th><th>km</th><th>Punkte</th><th>Bester</th></tr></thead><tbody>${rows.map(g=>`<tr><td>${esc(g.name)}</td><td>${g.n}</td><td>${nf(g.h,1)}</td><td>${nf(g.km,0)}</td><td>${nf(g.pts,1)}</td><td>${nf(g.best,1)}</td></tr>`).join('')}</tbody></table></div>`;
  const top=[...all].sort((a,b)=>b.points-a.points).slice(0,10);
- v.innerHTML=`<h1>Statistik</h1><p class="sub">Alle Flüge in diesem Browser.</p>
+ v.innerHTML=`<h1>Statistik</h1><p class="sub">${me?'Alle Flüge in deinem Konto.':'Alle Flüge in diesem Browser.'}</p>
  <div class="tiles"><div class="tile"><span>Flüge</span><b>${all.length}</b></div><div class="tile"><span>Flugzeit</span><b>${nf(sum(all,o=>o.dur)/3600,1)} h</b></div><div class="tile"><span>Wertungsstrecke</span><b>${nf(sum(all,o=>o.km),0)} km</b></div><div class="tile"><span>Punkte gesamt</span><b>${nf(sum(all,o=>o.points),0)}</b></div></div>
  <div class="two"><div class="box"><h2>Strecke pro Monat (km)</h2>${mk.map(k=>`<div class="hb"><span>${esc(k.split('-').reverse().join('/'))}</span><i style="width:${(mon[k]/mm*100).toFixed(1)}%"></i><span>${nf(mon[k],0)}</span></div>`).join('')}</div>
  <div class="box"><h2>Beste Flüge</h2><div class="scroll"><table><thead><tr><th>Pilot</th><th>Datum</th><th>km</th><th>km/h</th><th>Punkte</th></tr></thead><tbody>${top.map(o=>`<tr data-id="${esc(o.id)}"><td>${esc(o.pilot)}<br><small style="color:var(--mute)">${esc(o.glider)}</small></td><td>${esc(fdate(o.date))}</td><td>${nf(o.km,1)}</td><td>${nf(o.speed,1)}</td><td><b>${nf(o.points,1)}</b></td></tr>`).join('')}</tbody></table></div></div></div>
@@ -429,7 +491,10 @@ function drawOverlays(){
 function applyToggles(){if(!map)return;[['ther','#lThermals'],['score','#lScore'],['task','#lTask']].forEach(([k,c])=>{const l=layers[k];if(!l)return;$(c).checked?l.addTo(map):map.removeLayer(l)});if(layers.cur)layers.cur.bringToFront?.()}
 function glider(){return L.divIcon({className:'gl',iconSize:[28,28],iconAnchor:[14,14],html:'<svg viewBox="0 0 28 28" width="28" height="28" style="transform:rotate(var(--r,0deg))"><path d="M14 3l1.6 8.2 10.4 1.6v1.6l-10.6.6-.8 7 3 .9v1.3L14 23.6 10.4 24.2v-1.3l3-.9-.8-7-10.6-.6v-1.6l10.4-1.6z" fill="#0b7dda" stroke="#fff" stroke-width="1.2"/></svg>'})}
 async function openFlight(id){
- const o=await dbGet(id);if(!o){location.hash='flights';return}
+ let o=null;
+ try{o=UUID.test(id)?(sb?await cloud.get(id):null):await dbGet(id)}catch(e){toast('Fehler: '+e.message)}
+ if(!o){toast('Flug nicht gefunden oder nicht sichtbar');location.hash=home();return}
+ o.own=!o.cloud||!!(me&&me.id===o.user_id);
  cur=o;stop();sel=null;
  try{F=analyze(parseIGC(o.igc),{index:o.index,radius:o.radius})}catch(e){toast('Flug konnte nicht gelesen werden: '+e.message);return}
  if(o.pilot)F.h={...F.h,pilot:o.pilot};
@@ -442,8 +507,9 @@ async function openFlight(id){
 let tabNow='ov';
 function renderSide(){
  const s=F.stats,b=F.best,o=cur,tr=F.taskRes;
- $('#side').innerHTML=`<div class="fh"><a class="back" href="#flights">← Flugbuch</a>
- <div class="who"><span class="av">${esc(initials(F.h.pilot))}</span><div><b>${esc(F.h.pilot||'Unbekannt')}</b><small>${esc(F.h.glider||'Unbekannt')}${F.h.reg?' · '+esc(F.h.reg):''}${F.h.cid?' · '+esc(F.h.cid):''}<br>${esc(fdate(F.h.date))} · ${hms(s.start)}–${hms(s.end)}${F.h.site?' · '+esc(F.h.site):''}</small></div></div></div>
+ $('#side').innerHTML=`<div class="fh"><a class="back" href="#${o.own?'flights':'feed'}">← ${o.own?(me?'Meine Flüge':'Flugbuch'):'Entdecken'}</a>
+ <div class="who"><span class="av">${esc(initials(F.h.pilot))}</span><div><b>${esc(F.h.pilot||'Unbekannt')}</b><small>${esc(F.h.glider||'Unbekannt')}${F.h.reg?' · '+esc(F.h.reg):''}${F.h.cid?' · '+esc(F.h.cid):''}<br>${esc(fdate(F.h.date))} · ${hms(s.start)}–${hms(s.end)}${F.h.site?' · '+esc(F.h.site):''}</small></div></div>
+ ${o.cloud?`<div class="owner">Hochgeladen von <a href="#pilot-${esc(o.user_id)}">${esc(ownerName(o))}</a>${o.own?`<select id="visSel" aria-label="Sichtbarkeit">${Object.entries(VIS).map(([k,l])=>`<option value="${k}"${k===o.visibility?' selected':''}>${l}</option>`).join('')}</select>`:`<span class="pill">${esc(VIS[o.visibility])}</span>`}</div>`:''}</div>
  <div class="big"><div><b>${nf(b.points,1)}</b><span>Punkte</span></div><div><b>${nf(b.km,1)}</b><span>km ${esc(b.type)}</span></div><div><b>${nf(b.speed,1)}</b><span>km/h</span></div></div>
  <div class="tabs" role="tablist">${[['ov','Übersicht'],['th','Thermik'],['gl','Gleiten'],['sc','Wertung'],['tk','Aufgabe']].map(([k,l])=>`<button class="tab${k===tabNow?' on':''}" data-t="${k}" role="tab" type="button">${l}</button>`).join('')}</div>
  <div class="pane" id="pane"></div>`;
@@ -453,7 +519,7 @@ function renderPane(){
  const s=F.stats,p=$('#pane'),tr=F.taskRes;if(!p)return;
  const kv=a=>`<dl class="kv">${a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
  if(tabNow==='ov')p.innerHTML=kv([['Flugzeit',dur(s.dur)],['Start – Landung',`${hms(s.start)} – ${hms(s.end)}`],['Max. Höhe',nf(s.maxAlt)+' m'],['Min. Höhe (im Flug)',nf(s.minAlt)+' m'],['Geflogene Strecke',nf(s.track,1)+' km'],['Ø Steigen in Thermik',nf(s.climb,2)+' m/s'],['Kreisanteil',nf(s.circ*100,0)+' %'],['Ø Gleitzahl',s.ld?'1:'+nf(s.ld,0):'–'],['Ø Geschw. im Geradeausflug',nf(s.gSpeed,0)+' km/h'],['Höhengewinn gesamt',nf(s.gain)+' m'],['Max. Steigen (20 s)',nf(s.maxV,1)+' m/s'],['Max. Geschwindigkeit',nf(s.maxS,0)+' km/h'],['Kreisrichtung',`${nf(s.left*100,0)} % links · ${nf((1-s.left)*100,0)} % rechts`]])
-  +`<div class="row"><button class="btn" id="del" type="button">Flug löschen</button></div><p class="hint">Datei: ${esc(cur.name)}</p>`;
+  +(cur.own?`<div class="row"><button class="btn" id="del" type="button">Flug löschen</button></div>`:'')+`<p class="hint">Datei: ${esc(cur.name)}</p>`;
  if(tabNow==='th'){
   const bins=[[0,.5],[.5,1],[1,1.5],[1.5,2],[2,3],[3,99]],cnt=bins.map(([a,b])=>F.th.filter(z=>z.climb>=a&&z.climb<b).reduce((x,z)=>x+z.dur,0)),mx=Math.max(...cnt,1);
   p.innerHTML=kv([['Thermiken',s.nTh],['Zeit im Kreisflug',dur(s.tDur)],['Ø Steigen',nf(s.climb,2)+' m/s'],['Beste Thermik',F.th.length?nf(Math.max(...F.th.map(z=>z.climb)),1)+' m/s':'–']])
@@ -464,7 +530,7 @@ function renderPane(){
  if(tabNow==='sc'){
   p.innerHTML=`<div class="scroll"><table><thead><tr><th>Art</th><th>km</th><th>Faktor</th><th>km/h</th><th>Punkte</th></tr></thead><tbody>${F.cands.map(c=>`<tr><td>${c===F.best?'<span class="pill">gewertet</span> ':''}${esc(c.type)}</td><td>${nf(c.km,1)}</td><td>×${nf(c.fac,1)}</td><td>${nf(c.speed,1)}</td><td><b>${nf(c.points,1)}</b></td></tr>`).join('')}</tbody></table></div>
   <h2 style="margin-top:16px">Wertungsschenkel</h2><div class="scroll"><table><thead><tr><th>Punkt</th><th>Zeit</th><th>Höhe</th><th>Schenkel</th></tr></thead><tbody>${F.best.pts.map((i,k,a)=>`<tr data-s="${i}"><td>${k?k===a.length-1?'Ende':'WP '+k:'Start'}</td><td>${hms(F.t[i])}</td><td>${nf(F.al[i])} m</td><td>${k?nf(hav(F.la[a[k-1]],F.lo[a[k-1]],F.la[i],F.lo[i]),1)+' km':''}</td></tr>`).join('')}</tbody></table></div>
-  <h2 style="margin-top:16px">Pilot und Index</h2><div class="row"><input id="pil" value="${esc(F.h.pilot||'')}" aria-label="Pilotenname" style="width:auto;flex:1"></div><div class="row"><label for="idx">Flugzeugindex</label><input id="idx" type="number" min="50" max="160" step="1" value="${F.index}"><button class="btn pri" id="saveIdx" type="button">Übernehmen</button></div>
+  <h2 style="margin-top:16px">Pilot und Index</h2><div class="row"><input id="pil" value="${esc(F.h.pilot||'')}" aria-label="Pilotenname" style="width:auto;flex:1"></div><div class="row"><label for="idx">Flugzeugindex</label><input id="idx" type="number" min="50" max="160" step="1" value="${F.index}"><button class="btn pri" id="saveIdx" type="button">${cur.own?'Übernehmen':'Neu berechnen'}</button></div>
   <p class="hint">Punkte = km × Faktor × 100 ÷ Index. Freie Strecke: bis zu 5 Schenkel über 6 Punkte. Dreieck: Umfang minus Abstand Start–Ende (höchstens 20 % des Umfangs); FAI-Dreieck mit jedem Schenkel ≥ 28 %. Die Indexwerte sind Richtwerte und hier anpassbar; es ist eine eigene Wertung, keine offizielle.</p>`}
  if(tabNow==='tk'){
   if(!tr){p.innerHTML='<p class="sub">Diese IGC-Datei enthält keine deklarierte Aufgabe (C-Datensätze). Condor schreibt die Aufgabe normalerweise mit hinein.</p>';return}
@@ -539,10 +605,12 @@ $('#base').onchange=e=>setBase(e.target.value);
 $('#side').addEventListener('click',async e=>{
  const tb=e.target.closest('.tab');if(tb){tabNow=tb.dataset.t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===tb));renderPane();return}
  const tr=e.target.closest('tr[data-s]');if(tr){const s=+tr.dataset.s;setCursor(s);if(tr.dataset.e)selectRange(s,+tr.dataset.e);else if(map)map.panTo([F.la[s],F.lo[s]]);return}
- if(e.target.id==='saveIdx'){const v=+$('#idx').value;if(!(v>=50&&v<=160))return toast('Index zwischen 50 und 160 eingeben');cur.index=v;cur.pilot=$('#pil').value.trim()||cur.pilot;F.index=v;F.h={...F.h,pilot:cur.pilot};score(F);Object.assign(cur,meta(F,cur));await dbPut(cur);renderSide();drawOverlays();toast('Gespeichert')}
- if(e.target.id==='saveRad'){const v=+$('#rad').value;if(!(v>0))return;cur.radius=v;F.taskRes=taskEval(F,v);Object.assign(cur,meta(F,cur));await dbPut(cur);renderPane();drawOverlays()}
- if(e.target.id==='del'){if(e.target.dataset.c){await dbDel(cur.id);toast('Flug gelöscht');location.hash='flights'}else{e.target.dataset.c=1;e.target.textContent='Wirklich löschen?';e.target.classList.add('pri')}}
+ if(e.target.id==='saveIdx'){const v=+$('#idx').value;if(!(v>=50&&v<=160))return toast('Index zwischen 50 und 160 eingeben');cur.index=v;cur.pilot=$('#pil').value.trim()||cur.pilot;F.index=v;F.h={...F.h,pilot:cur.pilot};score(F);try{toast(await persist()?'Gespeichert':'Neu berechnet (nur in dieser Ansicht)')}catch(err){toast('Fehler: '+err.message)}renderSide();drawOverlays()}
+ if(e.target.id==='saveRad'){const v=+$('#rad').value;if(!(v>0))return;cur.radius=v;F.taskRes=taskEval(F,v);try{await persist()}catch(err){toast('Fehler: '+err.message)}renderPane();drawOverlays()}
+ if(e.target.id==='del'){if(e.target.dataset.c){try{cur.cloud?await cloud.del(cur.id):await dbDel(cur.id);toast('Flug gelöscht');location.hash='flights'}catch(err){toast('Fehler: '+err.message)}}else{e.target.dataset.c=1;e.target.textContent='Wirklich löschen?';e.target.classList.add('pri')}}
 });
+$('#side').addEventListener('change',async e=>{if(e.target.id!=='visSel')return;try{await cloud.update(cur.id,{visibility:e.target.value});cur.visibility=e.target.value;toast('Sichtbarkeit: '+VIS[cur.visibility])}catch(err){toast('Fehler: '+err.message)}});
+async function persist(){if(!cur.own)return false;Object.assign(cur,meta(F,cur));if(cur.cloud)await cloud.update(cur.id,toRow(cur));else await dbPut(cur);return true}
 document.addEventListener('keydown',e=>{if($('#vFlight').hidden||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')setCursor(cursorI+(e.shiftKey?60:5));if(e.key==='ArrowLeft')setCursor(cursorI-(e.shiftKey?60:5));if(e.key===' '){e.preventDefault();$('#play').click()}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawChart);
 
@@ -573,26 +641,231 @@ function demoIGC(){
 $('#demo').onclick=()=>addFiles([new File([demoIGC()],'Beispielflug.igc')]);
 
 /* ---------- Routing, Upload ---------- */
+/* ---------- Online (Supabase): Konten, Flüge, Gefährten ---------- */
+const CFG=window.SIMGLIDE_CONFIG||{};
+let sb=null;try{if(CFG.supabaseUrl&&CFG.supabaseKey&&window.supabase)sb=window.supabase.createClient(CFG.supabaseUrl,CFG.supabaseKey)}catch(e){console.warn(e)}
+let me=null,recovery=false,relCache=null;
+const UUID=/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+const VIS={public:'Öffentlich',friends:'Nur Gefährten',private:'Privat'};
+const COLS='id,user_id,file_name,visibility,pilot,glider,reg,cid,flight_date,duration_s,km,score_type,points,speed,glider_index,radius,task_speed,thumb,created_at,profiles(username,display_name)';
+const fromRow=r=>({id:r.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,date:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',added:Date.parse(r.created_at),igc:r.igc,owner:r.profiles||null});
+const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||null,duration_s:Math.round(o.dur||0),km:o.km,score_type:o.type,points:o.points,speed:o.speed,glider_index:o.index,radius:o.radius||null,task_speed:o.task,thumb:o.thumb});
+async function q(p){const{data,error}=await p;if(error)throw new Error(error.message);return data}
+const isDup=e=>/duplicate|unique/i.test(e.message);
+const cloud={
+ mine:()=>q(sb.from('flights').select(COLS).eq('user_id',me.id).order('created_at',{ascending:false}).limit(500)).then(r=>r.map(fromRow)),
+ feed:()=>q(sb.from('flights').select(COLS).eq('visibility','public').order('created_at',{ascending:false}).limit(60)).then(r=>r.map(fromRow)),
+ ofUsers:async(ids,lim=60)=>ids.length?(await q(sb.from('flights').select(COLS).in('user_id',ids).order('created_at',{ascending:false}).limit(lim))).map(fromRow):[],
+ get:async id=>{const r=await q(sb.from('flights').select(COLS+',igc').eq('id',id).maybeSingle());return r&&fromRow(r)},
+ insert:(o,vis)=>q(sb.from('flights').insert({...toRow(o),user_id:me.id,hash:o.id,igc:o.igc,visibility:vis||'public'}).select('id').single()),
+ update:(id,patch)=>q(sb.from('flights').update(patch).eq('id',id)),
+ del:id=>q(sb.from('flights').delete().eq('id',id)),
+};
+const home=()=>sb?'feed':'flights';
+const myFlights=()=>me?cloud.mine():dbAll();
+const ownerName=o=>o.owner?(o.owner.display_name||o.owner.username):o.pilot;
+const errBox=e=>`<div class="empty" style="grid-column:1/-1">Fehler beim Laden: ${esc(e.message)}</div>`;
+const loading=el=>{el.innerHTML='<div class="empty" style="grid-column:1/-1">Lade …</div>'};
+function cardHTML(o){const nm=ownerName(o);
+ return`<button class="card" type="button" data-id="${esc(o.id)}">
+  <svg class="thumb" viewBox="0 0 300 150" preserveAspectRatio="xMidYMid meet" aria-hidden="true"><path d="${esc(o.thumb)}"/></svg>
+  <div class="cb"><div class="who"><span class="av">${esc(initials(nm))}</span><div><b>${esc(nm)}</b><small>${esc(o.glider)}${o.cid?' · '+esc(o.cid):''} · ${esc(fdate(o.date))}${o.cloud&&o.visibility!=='public'?' · '+esc(VIS[o.visibility]):''}</small></div></div>
+  <div class="kp"><div><b>${nf(o.points,1)}</b>Punkte</div><div><b>${nf(o.km,1)} km</b>${esc(o.type)}</div><div><b>${nf(o.speed,1)}</b>km/h</div></div></div></button>`}
+const cardsInto=(el,L,empty)=>{el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`};
+
+async function loadMe(session){
+ if(!session?.user){me=null;return}const u=session.user,fb=(u.email||'pilot').split('@')[0];let p=null;
+ try{p=await q(sb.from('profiles').select('id,username,display_name').eq('id',u.id).maybeSingle())}catch(e){}
+ me={id:u.id,email:u.email||'',username:p?.username||fb,display_name:p?.display_name||p?.username||fb};
+}
+function renderHeader(){
+ const items=sb?[['feed','Entdecken'],...(me?[['friends','Gefährten']]:[]),['flights',me?'Meine Flüge':'Flugbuch'],['stats','Statistik']]:[['flights','Flüge'],['stats','Statistik']];
+ $('#nav').innerHTML=items.map(([k,l])=>`<a href="#${k}" data-v="${k}">${l}${k==='friends'?'<i class="badge" id="reqBadge" hidden></i>':''}</a>`).join('');
+ const a=$('#acct');a.hidden=!sb;
+ if(me){a.href='#account';a.className='chip';a.innerHTML=`<span class="av sm">${esc(initials(me.display_name))}</span><span class="un">${esc(me.username)}</span>`}
+ else{a.href='#login';a.className='btn';a.textContent='Anmelden'}
+ $('.logo').href='#'+home();markNav();
+ if(relCache)updateReqBadge(relCache.incoming.length);
+}
+function markNav(){const h=location.hash.slice(1)||home();document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===h))}
+function updateReqBadge(n){const b=$('#reqBadge');if(b){b.hidden=!n;b.textContent=n}}
+
+/* Entdecken */
+let feedCache=[];
+async function renderFeed(){const el=$('#feedList');
+ if(!sb){el.innerHTML='<div class="empty" style="grid-column:1/-1">Die Online-Funktion ist noch nicht eingerichtet.</div>';return}
+ loading(el);try{feedCache=await cloud.feed()}catch(e){el.innerHTML=errBox(e);return}filterFeed()}
+function filterFeed(){const s=$('#fq').value.toLowerCase();
+ cardsInto($('#feedList'),feedCache.filter(o=>[ownerName(o),o.owner?.username,o.glider,o.pilot,o.cid].join(' ').toLowerCase().includes(s)),feedCache.length?'Keine Flüge passen zur Suche.':'Noch keine öffentlichen Flüge. Lade den ersten hoch!')}
+
+/* Gefährten */
+async function rels(){
+ const rows=await q(sb.from('friendships').select('requester,addressee,status'));
+ const other=r=>r.requester===me.id?r.addressee:r.requester,ids=[...new Set(rows.map(other))];
+ const ps=ids.length?await q(sb.from('profiles').select('id,username,display_name').in('id',ids)):[];
+ const P=Object.fromEntries(ps.map(p=>[p.id,p])),R={friends:[],incoming:[],outgoing:[],st:{}};
+ for(const r of rows){const o=other(r),p=P[o];if(!p)continue;
+  if(r.status==='accepted'){if(R.st[o]!=='friend'){R.friends.push(p);R.st[o]='friend'}}
+  else if(R.st[o]==='friend')continue;
+  else if(r.requester===me.id){R.outgoing.push(p);R.st[o]='out'}else{R.incoming.push(p);R.st[o]='in'}}
+ return R;
+}
+const prow=(p,acts)=>`<div class="prow"><span class="av">${esc(initials(p.display_name||p.username))}</span><div><a href="#pilot-${esc(p.id)}"><b>${esc(p.display_name||p.username)}</b></a><small>@${esc(p.username)}</small></div>${acts}</div>`;
+const faBtn=(st,id)=>{id=esc(id);return st==='friend'?`<button class="btn sm" data-fa="remove" data-uid="${id}" type="button">Gefährte ✓</button>`:st==='out'?`<button class="btn sm" data-fa="cancel" data-uid="${id}" type="button">Angefragt</button>`:st==='in'?`<button class="btn sm pri" data-fa="accept" data-uid="${id}" type="button">Annehmen</button>`:`<button class="btn sm pri" data-fa="add" data-uid="${id}" type="button">Hinzufügen</button>`};
+async function renderFriends(){
+ if(!me){location.hash=sb?'login':'flights';return}
+ const fl=$('#friendFlights');loading(fl);let R;
+ try{R=await rels()}catch(e){fl.innerHTML=errBox(e);return}
+ relCache=R;updateReqBadge(R.incoming.length);
+ const rb=$('#reqBox');rb.hidden=!(R.incoming.length||R.outgoing.length);
+ rb.innerHTML=(R.incoming.length?`<h2>Anfragen an dich</h2>${R.incoming.map(p=>prow(p,faBtn('in',p.id)+`<button class="btn sm" data-fa="decline" data-uid="${esc(p.id)}" type="button">Ablehnen</button>`)).join('')}`:'')
+  +(R.outgoing.length?`<h2 style="margin-top:${R.incoming.length?14:0}px">Gesendete Anfragen</h2>${R.outgoing.map(p=>prow(p,faBtn('out',p.id))).join('')}`:'');
+ $('#friendBox').innerHTML=`<h2>Deine Gefährten (${R.friends.length})</h2>`+(R.friends.length?R.friends.map(p=>prow(p,faBtn('friend',p.id))).join(''):'<p class="sub">Noch keine Gefährten. Suche oben nach Piloten und sende eine Anfrage.</p>');
+ if($('#pq').value)searchPilots();
+ try{cardsInto(fl,await cloud.ofUsers(R.friends.map(p=>p.id)),R.friends.length?'Deine Gefährten haben noch keine Flüge geteilt.':'Hier erscheinen die Flüge deiner Gefährten, sobald ihr verbunden seid.')}catch(e){fl.innerHTML=errBox(e)}
+}
+let searchT=null;
+async function searchPilots(){
+ const el=$('#pres'),s=$('#pq').value.replace(/[^\p{L}\p{N}_. -]/gu,'').trim().replace(/\s+/g,'*');
+ if(!me||s.length<2){el.innerHTML='';return}
+ try{const r=await q(sb.from('profiles').select('id,username,display_name').or(`username.ilike.*${s}*,display_name.ilike.*${s}*`).neq('id',me.id).limit(20));
+  const st=relCache?.st||{};el.innerHTML=r.length?r.map(p=>prow(p,faBtn(st[p.id],p.id))).join(''):'<p class="sub">Kein Pilot gefunden.</p>'}
+ catch(e){el.innerHTML=`<p class="sub">${esc(e.message)}</p>`}
+}
+async function friendAction(b){
+ const id=b.dataset.uid,a=b.dataset.fa;if(!me||!UUID.test(id))return;
+ if((a==='remove'||a==='cancel')&&!b.dataset.c){b.dataset.c=1;b.textContent=a==='remove'?'Entfernen?':'Zurückziehen?';return}
+ b.disabled=true;
+ const accept=()=>q(sb.from('friendships').update({status:'accepted'}).eq('requester',id).eq('addressee',me.id));
+ try{
+  if(a==='add'){if(relCache?.st[id]==='in')await accept();else await q(sb.from('friendships').insert({requester:me.id,addressee:id}))}
+  else if(a==='accept')await accept();
+  else await q(sb.from('friendships').delete().or(`and(requester.eq.${me.id},addressee.eq.${id}),and(requester.eq.${id},addressee.eq.${me.id})`));
+  toast({add:relCache?.st[id]==='in'?'Ihr seid jetzt Gefährten':'Anfrage gesendet',accept:'Ihr seid jetzt Gefährten',decline:'Anfrage abgelehnt',cancel:'Anfrage zurückgezogen',remove:'Gefährte entfernt'}[a]);
+ }catch(e){toast(isDup(e)?'Es gibt schon eine Anfrage':'Fehler: '+e.message)}
+ route();
+}
+
+/* Pilotenprofil */
+async function renderPilot(id){
+ const v=$('#vPilot');if(!sb||!UUID.test(id)){v.innerHTML='<div class="empty">Pilot nicht gefunden.</div>';return}
+ v.innerHTML='<div class="empty">Lade …</div>';
+ try{
+  const p=await q(sb.from('profiles').select('id,username,display_name,created_at').eq('id',id).maybeSingle());
+  if(!p){v.innerHTML='<div class="empty">Pilot nicht gefunden.</div>';return}
+  const[L,R]=await Promise.all([cloud.ofUsers([id],200),me?rels():null]);if(R)relCache=R;
+  const sum=f=>L.reduce((s,o)=>s+(f(o)||0),0),st=me?(me.id===id?'self':R.st[id]):null,nm=p.display_name||p.username;
+  v.innerHTML=`<div class="phead"><span class="av xl">${esc(initials(nm))}</span><div><h1>${esc(nm)}</h1><p class="sub">@${esc(p.username)} · dabei seit ${new Date(p.created_at).toLocaleDateString('de-DE',{month:'long',year:'numeric'})}</p></div>
+   ${st==='self'?'<a class="btn" href="#account">Profil bearbeiten</a>':me?faBtn(st,id):'<a class="btn pri" href="#login">Anmelden, um Gefährten zu werden</a>'}</div>
+   <div class="tiles"><div class="tile"><span>Flüge</span><b>${L.length}</b></div><div class="tile"><span>Flugzeit</span><b>${nf(sum(o=>o.dur)/3600,1)} h</b></div><div class="tile"><span>Wertungsstrecke</span><b>${nf(sum(o=>o.km),0)} km</b></div><div class="tile"><span>Bester Flug</span><b>${nf(Math.max(0,...L.map(o=>o.points||0)),1)} P</b></div></div>
+   <h2>Flüge</h2><div class="grid" id="pList"></div>`;
+  cardsInto($('#pList'),L,st==='friend'||st==='self'?'Noch keine Flüge.':'Keine sichtbaren Flüge. Manche Flüge sind nur für Gefährten sichtbar.');
+ }catch(e){v.innerHTML=errBox(e)}
+}
+
+/* Anmelden / Registrieren */
+let authMode='in';
+function setAuthMode(m){authMode=m;
+ document.querySelectorAll('#authMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
+ document.querySelectorAll('.fld.up').forEach(e=>e.hidden=m!=='up');$('#pwF').hidden=m==='reset';$('#aForgot').hidden=m!=='in';
+ $('#aGo').textContent={in:'Anmelden',up:'Konto erstellen',reset:'Link zum Zurücksetzen senden'}[m];
+ $('#authTitle').textContent={in:'Anmelden',up:'Konto erstellen',reset:'Passwort zurücksetzen'}[m];
+ $('#aPw').autocomplete=m==='up'?'new-password':'current-password';$('#aMsg').textContent='';
+}
+const trErr=m=>/Invalid login/i.test(m)?'E-Mail oder Passwort ist falsch.':/not confirmed/i.test(m)?'Bitte bestätige zuerst deine E-Mail-Adresse über den Link in der E-Mail.':/already (been )?registered/i.test(m)?'Für diese E-Mail gibt es schon ein Konto.':/rate limit|too many/i.test(m)?'Zu viele Versuche. Bitte kurz warten.':/Password should|weak/i.test(m)?'Das Passwort ist zu kurz oder zu einfach.':m;
+$('#authMode').onclick=e=>{const b=e.target.closest('button');if(b)setAuthMode(b.dataset.m)};
+$('#aForgot').onclick=()=>setAuthMode('reset');
+$('#authForm').onsubmit=async e=>{
+ e.preventDefault();const msg=$('#aMsg'),go=$('#aGo'),mail=$('#aMail').value.trim(),pw=$('#aPw').value;
+ const say=(t,ok)=>{msg.className='msg '+(ok?'ok':'bad');msg.textContent=t};
+ if(!sb)return;if(!/^\S+@\S+\.\S+$/.test(mail))return say('Bitte eine gültige E-Mail-Adresse eingeben.');
+ go.disabled=true;
+ try{
+  const back=location.origin+location.pathname;
+  if(authMode==='reset'){await q(sb.auth.resetPasswordForEmail(mail,{redirectTo:back}));say('Wenn es ein Konto mit dieser Adresse gibt, ist jetzt eine E-Mail mit einem Link unterwegs.',true)}
+  else if(authMode==='in'){if(!pw)throw new Error('Bitte das Passwort eingeben.');await q(sb.auth.signInWithPassword({email:mail,password:pw}));toast('Willkommen zurück!');location.hash='feed'}
+  else{
+   const u=$('#aUser').value.trim(),dn=$('#aName').value.trim();
+   if(!/^[A-Za-z0-9_.-]{3,24}$/.test(u))throw new Error('Benutzername: 3 bis 24 Zeichen, nur Buchstaben, Ziffern und _ . -');
+   if(pw.length<6)throw new Error('Das Passwort braucht mindestens 6 Zeichen.');
+   const taken=await q(sb.from('profiles').select('id').ilike('username',u.replace(/[_%\\]/g,'\\$&')).limit(1));
+   if(taken.length)throw new Error('Dieser Benutzername ist schon vergeben.');
+   const d=await q(sb.auth.signUp({email:mail,password:pw,options:{data:{username:u,display_name:dn||u},emailRedirectTo:back}}));
+   if(d.session){toast('Konto erstellt. Willkommen!');location.hash='flights'}
+   else say('Fast geschafft: Bitte bestätige deine E-Mail-Adresse über den Link, den wir dir geschickt haben. Danach kannst du dich anmelden.',true);
+  }
+ }catch(err){say(trErr(err.message))}finally{go.disabled=false}
+};
+
+/* Konto */
+async function renderAccount(){
+ if(!me){location.hash=sb?'login':'flights';return}
+ const loc=await dbAll(),opts=Object.entries(VIS).map(([k,l])=>`<option value="${k}">${l}</option>`).join('');
+ $('#acctBox').innerHTML=`${recovery?'<div class="banner"><span>Lege jetzt ein neues Passwort fest.</span></div>':''}
+ <div class="box"><div class="who"><span class="av">${esc(initials(me.display_name))}</span><div><b>${esc(me.display_name)}</b><small>@${esc(me.username)} · ${esc(me.email)}</small></div></div>
+  <label class="fld" style="margin-top:16px">Anzeigename<input id="dn" value="${esc(me.display_name)}" maxlength="60"></label>
+  <div class="row"><button class="btn pri" id="saveDn" type="button">Speichern</button><a class="btn" href="#pilot-${esc(me.id)}">Mein Profil ansehen</a></div></div>
+ <div class="box"><h2>Passwort ändern</h2><label class="fld">Neues Passwort<input id="npw" type="password" autocomplete="new-password"></label><button class="btn" id="savePw" type="button">Passwort speichern</button></div>
+ ${loc.length?`<div class="box"><h2>Flüge auf diesem Gerät</h2><p class="sub">${loc.length} Flug${loc.length>1?'e sind':' ist'} nur in diesem Browser gespeichert.</p><div class="row"><label class="vis">Sichtbarkeit <select id="vis2">${opts}</select></label><button class="btn pri" id="migrate" type="button">In mein Konto übertragen</button></div></div>`:''}
+ <div class="box"><button class="btn" id="logout" type="button">Abmelden</button></div>`;
+}
+async function migrate(btn){
+ const loc=await dbAll(),vis=($('#vis2')||$('#vis')).value;let n=0,d=0;btn.disabled=true;
+ for(const o of loc){btn.textContent=`Übertrage ${n+d+1} von ${loc.length} …`;
+  try{await cloud.insert(o,vis);n++;await dbDel(o.id)}catch(e){if(isDup(e)){d++;await dbDel(o.id)}else{toast('Fehler: '+e.message);break}}}
+ toast(`${n} Flug${n===1?'':'e'} übertragen${d?`, ${d} waren schon im Konto`:''}`);route();
+}
+$('#vAccount').addEventListener('click',async e=>{
+ const id=e.target.id;
+ try{
+  if(id==='saveDn'){const v=$('#dn').value.trim();if(!v)return toast('Bitte einen Namen eingeben');await q(sb.from('profiles').update({display_name:v}).eq('id',me.id));me.display_name=v;renderHeader();renderAccount();toast('Gespeichert')}
+  if(id==='savePw'){const v=$('#npw').value;if(v.length<6)return toast('Mindestens 6 Zeichen');await q(sb.auth.updateUser({password:v}));recovery=false;renderAccount();toast('Passwort geändert')}
+  if(id==='logout'){await sb.auth.signOut();toast('Abgemeldet');location.hash=home()}
+ }catch(err){toast('Fehler: '+trErr(err.message))}
+});
+document.addEventListener('click',e=>{
+ const c=e.target.closest('.card[data-id]');if(c){location.hash='flight-'+c.dataset.id;return}
+ const f=e.target.closest('[data-fa]');if(f){friendAction(f);return}
+ if(e.target.id==='migrate')migrate(e.target);
+});
+$('#fq').oninput=filterFeed;
+$('#pq').oninput=()=>{clearTimeout(searchT);searchT=setTimeout(searchPilots,300)};
+try{const v=localStorage.getItem('sg-vis');if(VIS[v])$('#vis').value=v}catch(e){}
+$('#vis').onchange=e=>{try{localStorage.setItem('sg-vis',e.target.value)}catch(_){}};
+
+/* ---------- Routing, Upload ---------- */
+const VIEWS={flights:'#vFlights',stats:'#vStats',feed:'#vFeed',friends:'#vFriends',login:'#vLogin',account:'#vAccount'};
 async function route(){
- const h=location.hash.slice(1)||'flights',isF=h.startsWith('flight-');
- $('#vFlights').hidden=h!=='flights';$('#vStats').hidden=h!=='stats';$('#vFlight').hidden=!isF;
- document.querySelectorAll('nav a').forEach(a=>a.classList.toggle('on',a.dataset.v===h));
+ const h=location.hash.slice(1)||home(),isF=h.startsWith('flight-'),isP=h.startsWith('pilot-');
+ if(!VIEWS[h]&&!isF&&!isP){location.hash=home();return}
+ for(const[k,sel]of Object.entries(VIEWS))$(sel).hidden=h!==k;
+ $('#vFlight').hidden=!isF;$('#vPilot').hidden=!isP;markNav();
  document.body.style.overflow=isF&&innerWidth>900?'hidden':'';
  if(!isF)stop();
- if(h==='flights')renderList();else if(h==='stats')renderStats();else if(isF)openFlight(h.slice(7));
+ if(h==='flights')renderList();else if(h==='stats')renderStats();else if(h==='feed')renderFeed();else if(h==='friends')renderFriends();
+ else if(h==='login'){if(me){location.hash='account';return}$('#authBox').hidden=!sb;$('#noCloud').hidden=!!sb;setAuthMode('in');$('#aPw').value=''}
+ else if(h==='account')renderAccount();else if(isP)renderPilot(h.slice(6));else openFlight(h.slice(7));
 }
 addEventListener('hashchange',route);
 $('#upBtn').onclick=$('#up2').onclick=()=>$('#file').click();
 $('#file').onchange=e=>{addFiles([...e.target.files]);e.target.value=''};
 $('#q').oninput=renderList;$('#sort').onchange=renderList;
-$('#list').onclick=e=>{const c=e.target.closest('.card');if(c)location.hash='flight-'+c.dataset.id};
 $('#vStats').onclick=e=>{const r=e.target.closest('tr[data-id]');if(r)location.hash='flight-'+r.dataset.id};
 let dc=0;
 addEventListener('dragenter',e=>{if(e.dataTransfer?.types?.includes('Files')){dc++;$('#dz').hidden=false;$('#drop').classList.add('over')}});
 addEventListener('dragleave',()=>{if(--dc<=0){dc=0;$('#dz').hidden=true;$('#drop').classList.remove('over')}});
 addEventListener('dragover',e=>e.preventDefault());
 addEventListener('drop',e=>{e.preventDefault();dc=0;$('#dz').hidden=true;$('#drop').classList.remove('over');const f=[...(e.dataTransfer?.files||[])].filter(f=>/\.igc$/i.test(f.name));if(f.length)addFiles(f);else toast('Bitte .igc-Dateien ablegen')});
-route();
+let booted=false;
+if(sb){
+ sb.auth.onAuthStateChange((ev,session)=>{setTimeout(async()=>{
+  const prev=me?.id;await loadMe(session);if(!me)relCache=null;renderHeader();
+  if(ev==='PASSWORD_RECOVERY'){recovery=true;location.hash='account'}
+  if(!booted||prev!==me?.id||ev==='PASSWORD_RECOVERY'){booted=true;route()}
+  if(me)rels().then(R=>{relCache=R;updateReqBadge(R.incoming.length)}).catch(()=>{});
+ },0)});
+ setTimeout(()=>{if(!booted){booted=true;renderHeader();route()}},3000);
+}else{renderHeader();route()}
 }
 </script>
 </body>
