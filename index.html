@@ -207,6 +207,7 @@ tbody tr:hover{background:var(--soft)}
 .tab:hover{color:var(--ink)}
 .tab.on{color:var(--acc);border-bottom-color:var(--acc)}
 .pane{padding:16px 20px 28px}
+.cmpf{display:flex;gap:8px;flex-wrap:wrap;align-items:center}.cmpf select{flex:1 1 220px;min-height:40px}
 .mrow{display:flex;align-items:center;gap:10px;padding:11px 0;border-bottom:1px solid var(--line)}
 .mrow label{display:flex;gap:11px;align-items:center;flex:1;cursor:pointer}
 .mrow input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--acc);flex:none}
@@ -589,7 +590,7 @@ async function openFlight(id){
  try{o=id.includes('_')?(fb?await cloud.get(id):null):await dbGet(id)}catch(e){toast('Fehler: '+e.message)}
  if(!o){toast('Flug nicht gefunden oder nicht sichtbar');location.hash=home();return}
  o.own=!o.cloud||!!(me&&me.id===o.user_id);
- clearCmp();matches=null;matchErr=null;cur=o;stop();sel=null;
+ clearCmp();matches=null;matchErr=null;pool=null;cur=o;stop();sel=null;
  try{F=analyze(parseIGC(o.igc),{index:o.index,radius:o.radius})}catch(e){toast('Flug konnte nicht gelesen werden: '+e.message);return}
  if(o.pilot)F.h={...F.h,pilot:o.pilot};
  const hadGeo=o.t_start!=null&&o.lat_c!=null;Object.assign(o,geoOf(F));const dateFix=o.date!==upDate(o.added)||(o.cloud&&o.fdRaw!==upDate(o.added));o.date=upDate(o.added);
@@ -608,7 +609,7 @@ function renderSide(){
  <div class="who">${av(F.h.pilot)}<div><b>${esc(F.h.pilot||'Unbekannt')}</b><small>${esc(F.h.glider||'Unbekannt')}${F.h.reg?' · '+esc(F.h.reg):''}${F.h.cid?' · '+esc(F.h.cid):''}<br>${esc(fdate(o.date))} · ${hms(s.start)}–${hms(s.end)}${F.h.site?' · '+esc(F.h.site):''}</small></div></div>
  ${o.cloud?`<div class="owner">Hochgeladen von <a href="#pilot-${esc(o.user_id)}">${esc(ownerName(o))}</a>${o.own?`<select id="visSel" aria-label="Sichtbarkeit">${Object.entries(VIS).map(([k,l])=>`<option value="${k}"${k===o.visibility?' selected':''}>${l}</option>`).join('')}</select>`:`<span class="pill">${esc(VIS[o.visibility])}</span>`}</div>`:''}</div>
  <div class="dash"><div><b>${nf(b.points,1)}</b><span>Punkte</span></div><div><b>${nf(b.km,1)}</b><span>km ${esc(b.type)}</span></div><div><b>${nf(b.speed,1)}</b><span>km/h</span></div><div class="sm"><span><b>${dur(s.dur)}</b>Flugzeit</span><span><b>${nf(s.maxAlt)} m</b>max.</span><span><b>${nf(s.climb,1)}</b>m/s Ø</span></div></div>
- <div class="tabs" role="tablist">${[['ov','Übersicht'],['th','Thermik'],['gl','Gleiten'],['sc','Wertung'],['tk','Aufgabe'],['mt','Zeitgleich'+(matches?.length?` (${matches.length})`:'')]].map(([k,l])=>`<button class="tab${k===tabNow?' on':''}" data-t="${k}" role="tab" type="button">${l}</button>`).join('')}</div>
+ <div class="tabs" role="tablist">${[['ov','Übersicht'],['th','Thermik'],['gl','Gleiten'],['sc','Wertung'],['tk','Aufgabe'],['mt','Vergleich'+(matches?.length?` (${matches.length})`:'')]].map(([k,l])=>`<button class="tab${k===tabNow?' on':''}" data-t="${k}" role="tab" type="button">${l}</button>`).join('')}</div>
  <div class="pane" id="pane"></div>`;
  renderPane();
 }
@@ -630,11 +631,19 @@ function renderPane(){
   <h2 style="margin-top:16px">Pilot und Index</h2><div class="row"><input id="pil" value="${esc(F.h.pilot||'')}" aria-label="Pilotenname" style="width:auto;flex:1"></div><div class="row"><label for="idx">Flugzeugindex</label><input id="idx" type="number" min="50" max="160" step="1" value="${F.index}"><button class="btn pri" id="saveIdx" type="button">${cur.own?'Übernehmen':'Neu berechnen'}</button></div>
   <p class="hint">Punkte = km × Faktor × 100 ÷ Index. Freie Strecke: bis zu 5 Schenkel über 6 Punkte. Dreieck: Umfang minus Abstand Start–Ende (höchstens 20 % des Umfangs); FAI-Dreieck mit jedem Schenkel ≥ 28 %. Die Indexwerte sind Richtwerte und hier anpassbar; es ist eine eigene Wertung, keine offizielle.</p>`}
  if(tabNow==='mt'){
-  const hint='<p class="hint">Abgeglichen werden automatisch Flüge vom selben Tag, die sich mindestens 5 Minuten überschneiden und höchstens 200 km entfernt waren, z. B. aus derselben Condor-Mehrspieler-Session. Berücksichtigt werden öffentliche Flüge, deine eigenen und die deiner Gefährten'+(fb?'':' (ohne Konto: die Flüge in diesem Browser)')+'. Eingeblendete Flüge erscheinen auf der Karte, im Höhen-Barogramm und bei der Wiedergabe.</p>';
-  if(matches===null){p.innerHTML='<p class="sub">Suche nach Flügen zur gleichen Zeit …</p>'+hint;return}
+  const hint='<p class="hint">Automatisch abgeglichen werden Flüge, die am selben Tag hochgeladen wurden, sich mindestens 5 Minuten überschneiden und höchstens 200 km entfernt waren, z. B. aus derselben Condor-Mehrspieler-Session. Berücksichtigt werden öffentliche Flüge, deine eigenen und die deiner Gefährten'+(fb?'':' (ohne Konto: die Flüge in diesem Browser)')+'.</p>';
+  const row=(m,c,sub)=>`<div class="mrow"><label><input type="checkbox" data-cmp="${esc(m.id)}"${c?' checked':''}><i style="background:${c?c.color:'transparent'};border-color:${c?c.color:'var(--line)'}"></i><span><b>${esc(ownerName(m))}</b><small>${sub}</small></span></label><a class="mopen" href="#flight-${esc(m.id)}">Öffnen</a></div>`;
   const er=matchErr?`<p class="sub">${errHTML(matchErr)}</p>`:'';
-  if(!matches.length){p.innerHTML=er+'<p class="sub">Keine anderen Flüge zur gleichen Zeit gefunden.</p>'+hint;return}
-  p.innerHTML=er+matches.map(m=>{const c=cmp.get(m.id);return`<div class="mrow"><label><input type="checkbox" data-cmp="${esc(m.id)}"${c?' checked':''}><i style="background:${c?c.color:'transparent'};border-color:${c?c.color:'var(--line)'}"></i><span><b>${esc(ownerName(m))}</b><small>${esc(m.glider)} · ${hms(m.t_start)}–${hms(m.t_end)} · ${dur(m.overlap)} gemeinsam · ${nf(m.points,1)} P</small></span></label><a class="mopen" href="#flight-${esc(m.id)}">Öffnen</a></div>`}).join('')+hint;return}
+  let h='<h2>Zur gleichen Zeit</h2>'+er+(matches===null?'<p class="sub">Suche nach Flügen zur gleichen Zeit …</p>':!matches.length?'<p class="sub">Keine anderen Flüge zur gleichen Zeit gefunden.</p>':matches.map(m=>row(m,cmp.get(m.id),`${esc(m.glider)} · ${hms(m.t_start)}–${hms(m.t_end)} · ${dur(m.overlap)} gemeinsam · ${nf(m.points,1)} P`)).join(''));
+  const man=[...cmp.values()].filter(c=>c.manual);
+  h+=`<h2 style="margin-top:20px">Flug vergleichen</h2><p class="sub" style="margin-bottom:10px">Leg einen beliebigen Flug darüber, auch von einem anderen Tag.</p>`
+   +man.map(c=>row(c.m,c,`${esc(c.m.glider)} · ${esc(fdate(c.m.date))} · ${c.align==='start'?'Startzeiten ausgerichtet':'nach Uhrzeit'}`)).join('')
+   +(pool===null?`<button class="btn" id="cmpLoad" type="button">Flug auswählen …</button>`
+    :pool==='load'?'<p class="sub">Lade Flüge …</p>'
+    :`<div class="cmpf"><select id="cmpSel" aria-label="Flug zum Vergleichen">${pool.filter(x=>x.id!==cur.id&&!cmp.has(x.id)&&!matches?.some(m=>m.id===x.id)).map(x=>`<option value="${esc(x.id)}">${esc(ownerName(x))} · ${esc(fdate(x.date))} · ${nf(x.km,0)} km · ${esc(x.glider)}</option>`).join('')||'<option value="">Keine weiteren Flüge gefunden</option>'}</select>
+     <select id="cmpAl" aria-label="Ausrichtung"><option value="start">Startzeiten ausrichten</option><option value="clock">Nach Uhrzeit</option></select>
+     <button class="btn pri" id="cmpAdd" type="button">Einblenden</button></div>`);
+  p.innerHTML=h+'<p class="hint">Eingeblendete Flüge erscheinen auf der Karte, im Höhen-Barogramm und bei der Wiedergabe. „Startzeiten ausrichten“ verschiebt den Vergleichsflug zeitlich so, dass beide gleichzeitig starten.</p>'+hint;return}
  if(tabNow==='tk'){
   if(!tr){p.innerHTML='<p class="sub">Diese IGC-Datei enthält keine deklarierte Aufgabe (C-Datensätze). Condor schreibt die Aufgabe normalerweise mit hinein.</p>';return}
   p.innerHTML=`<p>${tr.done?'<span class="pill ok">Aufgabe geschafft</span>':'<span class="pill no">Aufgabe nicht vollständig</span>'}</p>`+kv([['Aufgabenlänge',nf(tr.dist,1)+' km'],['Abflug',tr.start!=null?hms(F.t[tr.start]):'–'],['Ankunft',tr.finish!=null?hms(F.t[tr.finish]):'–'],['Aufgabenzeit',tr.time?dur(tr.time):'–'],['Aufgabengeschwindigkeit',tr.speed?nf(tr.speed,1)+' km/h':'–']])
@@ -720,10 +729,16 @@ $('#side').addEventListener('click',async e=>{
  if(e.target.id==='saveRad'){const v=+$('#rad').value;if(!(v>0))return;cur.radius=v;F.taskRes=taskEval(F,v);try{await persist()}catch(err){toast('Fehler: '+err.message)}renderPane();drawOverlays()}
  if(e.target.id==='del'){if(e.target.dataset.c){try{cur.cloud?await cloud.del(cur.id):await dbDel(cur.id);toast('Flug gelöscht');location.hash='flights'}catch(err){toast('Fehler: '+err.message)}}else{e.target.dataset.c=1;e.target.textContent='Wirklich löschen?';e.target.classList.add('pri')}}
 });
+$('#side').addEventListener('click',e=>{if(e.target.id==='cmpLoad')loadPool();if(e.target.id==='cmpAdd'){const id=$('#cmpSel')?.value;if(id)toggleCmp({dataset:{cmp:id,al:$('#cmpAl').value},checked:true})}});
 $('#side').addEventListener('change',async e=>{if(e.target.dataset.cmp){toggleCmp(e.target);return}if(e.target.id!=='visSel')return;try{await cloud.update(cur.id,{visibility:e.target.value});cur.visibility=e.target.value;toast('Sichtbarkeit: '+VIS[cur.visibility])}catch(err){toast('Fehler: '+err.message)}});
 /* Zeitgleiche Flüge */
 const CMPC=['#d6336c','#7048e8','#e8590c','#0ca678','#b08900'];
-let matches=null,matchErr=null;const cmp=new Map();
+let matches=null,matchErr=null,pool=null;const cmp=new Map();
+async function loadPool(){pool='load';renderPane();const L=[];
+ try{if(fb){const qs=[cloud.feed()];if(me){qs.push(cloud.mine());const fr=(relCache||await rels().catch(()=>null))?.friends||[];if(fr.length)qs.push(cloud.ofUsers(fr.slice(0,30).map(p=>p.id)))}
+  (await Promise.allSettled(qs)).forEach(r=>r.status==='fulfilled'&&L.push(...r.value))}
+  if(!fb||!me)L.push(...await dbAll())}catch(e){}
+ const seen=new Set();pool=L.filter(x=>!seen.has(x.id)&&seen.add(x.id)).sort((a,b)=>b.added-a.added);renderPane()}
 const hashOf=x=>x.cloud?x.id.split('_').slice(1).join('_'):x.id;
 async function findMatches(o){
  if(!o.date||o.t_start==null)return[];
@@ -742,18 +757,19 @@ async function findMatches(o){
  if(errs.length&&!res.length)throw errs[0];
  return res;
 }
-function markMtTab(){const t=document.querySelector('.tab[data-t=mt]');if(t)t.textContent='Zeitgleich'+(matches?.length?` (${matches.length})`:'')}
+function markMtTab(){const t=document.querySelector('.tab[data-t=mt]');if(t)t.textContent='Vergleich'+(matches?.length?` (${matches.length})`:'')}
 const cIdx=(c,tt)=>{if(tt<c.t[0]||tt>c.t[c.n-1])return -1;let a=0,b=c.n-1;while(b-a>1){const m=(a+b)>>1;c.t[m]<tt?a=m:b=m}return a};
 function clearCmp(){for(const c of cmp.values())if(map&&c.line){map.removeLayer(c.line);map.removeLayer(c.mk)}cmp.clear()}
 async function toggleCmp(box){
  const id=box.dataset.cmp,oid=cur.id;
  if(!box.checked){const c=cmp.get(id);if(c?.line&&map){map.removeLayer(c.line);map.removeLayer(c.mk)}cmp.delete(id);renderPane();drawChart();return}
  if(cmp.size>=CMPC.length){box.checked=false;return toast('Höchstens 5 Flüge gleichzeitig einblenden')}
- const m=matches?.find(x=>x.id===id);if(!m)return;box.disabled=true;
+ const man=box.dataset.al!=null,m=man?pool?.find(x=>x.id===id):matches?.find(x=>x.id===id);if(!m)return;box.disabled=true;
  try{const o2=m.cloud?await cloud.get(id):await dbGet(id);if(!o2?.igc)throw new Error('Flug nicht lesbar');if(cur.id!==oid)return;
   const p=parseIGC(o2.igc),n=p.fx.length,useG=p.fx.some(f=>f[4]>0);
-  const c={id,name:ownerName(m),color:CMPC.find(x=>![...cmp.values()].some(v=>v.color===x)),n,t:new Float64Array(n),la:new Float64Array(n),lo:new Float64Array(n),al:new Float64Array(n)};
-  p.fx.forEach((f,i)=>{c.t[i]=f[0];c.la[i]=f[1];c.lo[i]=f[2];c.al[i]=useG?f[4]:f[3]});
+  const off=man&&box.dataset.al==='start'&&m.t_start!=null&&cur.t_start!=null?cur.t_start-m.t_start:0;
+  const c={id,m,manual:man,off,align:man?box.dataset.al:'clock',name:ownerName(m),color:CMPC.find(x=>![...cmp.values()].some(v=>v.color===x)),n,t:new Float64Array(n),la:new Float64Array(n),lo:new Float64Array(n),al:new Float64Array(n)};
+  p.fx.forEach((f,i)=>{c.t[i]=f[0]+off;c.la[i]=f[1];c.lo[i]=f[2];c.al[i]=useG?f[4]:f[3]});
   if(map){const ll=[],st=Math.max(1,Math.floor(n/3000));for(let i=0;i<n;i+=st)ll.push([c.la[i],c.lo[i]]);
    c.line=L.polyline(ll,{color:c.color,weight:2.5,opacity:.9,interactive:false}).addTo(map);
    c.mk=L.circleMarker(ll[0],{radius:7,color:'#fff',weight:2,fillColor:c.color,fillOpacity:1}).bindTooltip(esc(c.name)).addTo(map)}
