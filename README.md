@@ -8,18 +8,19 @@ Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung
 
 ## Funktionen
 - **Upload**: IGC-Dateien aus Condor hineinziehen oder auswählen (mehrere gleichzeitig). Condor legt sie unter `Dokumente\Condor3\FlightTracks` (bzw. `Condor2`) ab.
-- **Flugbuch**: Karten mit Spur-Vorschau, Punkten, Strecke und Geschwindigkeit; Suche und Sortierung.
+- **Flugbuch**: Karten mit Spur-Vorschau auf Topokarte, Punkten, Strecke und Geschwindigkeit; Suche und Sortierung.
 - **Flugansicht**: Karte (Topo/Straße/Satellit), Spur nach Steigen/Sinken oder Höhe eingefärbt, Thermikmarker, Wertungsstrecke, Condor-Aufgabe.
 - **Barogramm**: Höhe, Vario oder Geschwindigkeit; Fadenkreuz mit Werten; Klick setzt den Segler auf die Karte; Ziehen markiert einen Abschnitt und zeigt dessen Werte (Dauer, Höhendifferenz, Ø Vario, Strecke, Geschwindigkeit, Gleitzahl).
 - **Wiedergabe** mit 10- bis 300-facher Geschwindigkeit (Leertaste: Start/Pause, Pfeiltasten: springen).
 - **Analyse**: Flugzeit, Max-Höhe, Kreisanteil, Ø Steigen, Steigwert-Verteilung, Thermikliste, Gleitflüge mit Gleitzahl, Kreisrichtung.
 - **Wertung** (eigene, angelehnt an Online-Wettbewerbe): Freie Strecke (bis 5 Schenkel), flaches Dreieck (×1,2) und FAI-Dreieck (×1,3), geteilt durch den Flugzeugindex (Richtwerte, pro Flug anpassbar).
 - **Aufgabe**: Die in der IGC-Datei deklarierte Condor-Aufgabe (C-Datensätze) wird angezeigt und vereinfacht mit Zylindern geprüft (Abflug, Wendepunkte, Ankunft, Aufgabengeschwindigkeit).
+- **Rangliste**: Piloten-Wertung (Summe der 6 besten Flüge) und beste Einzelflüge, indexkorrigiert; Zeitraum Saison, Monat oder gesamt.
 - **Statistik**: Summen, Strecke pro Monat, Bestenliste, Rangliste nach Pilot und Flugzeug.
 - **Konten** (mit Online-Funktion): registrieren, anmelden, Passwort zurücksetzen, Anzeigename ändern.
 - **Online-Flüge**: Hochgeladene Flüge liegen im Konto, mit Sichtbarkeit *Öffentlich*, *Nur Gefährten* oder *Privat* (pro Flug änderbar). Flüge, die vorher nur im Browser lagen, lassen sich ins Konto übertragen.
 - **Entdecken**: die neuesten öffentlichen Flüge aller Piloten, auch ohne Anmeldung.
-- **Zeitgleich**: Jeder Flug wird automatisch mit anderen Flügen vom selben Tag abgeglichen, die sich mindestens 5 Minuten überschneiden und in derselben Gegend stattfanden (z. B. dieselbe Condor-Mehrspieler-Session). Bis zu 5 davon lassen sich einblenden: Spur auf der Karte, Höhe im Barogramm, mitfliegende Segler bei der Wiedergabe.
+- **Vergleich**: Jeder Flug wird automatisch mit anderen Flügen abgeglichen, die am selben Tag hochgeladen wurden, die sich mindestens 5 Minuten überschneiden und in derselben Gegend stattfanden (z. B. dieselbe Condor-Mehrspieler-Session). Bis zu 5 davon lassen sich einblenden: Spur auf der Karte, Höhe im Barogramm, mitfliegende Segler bei der Wiedergabe. Zusätzlich lässt sich jeder beliebige Flug von Hand dazulegen, nach Uhrzeit oder mit ausgerichteten Startzeiten.
 - **Gefährten**: Piloten suchen, Anfrage senden, annehmen oder ablehnen; eigene Seite mit den Flügen deiner Gefährten; Pilotenprofile mit Statistik.
 
 ## Online-Funktion einrichten (Firebase, einmalig ca. 10 Minuten)
