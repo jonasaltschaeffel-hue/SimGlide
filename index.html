@@ -299,7 +299,8 @@ tbody tr:hover{background:var(--soft)}
      <label class="fld up" hidden>Benutzername<input id="aUser" autocomplete="username" maxlength="24" placeholder="z. B. max_segler"></label>
      <label class="fld up" hidden>Anzeigename<input id="aName" autocomplete="name" maxlength="60" placeholder="z. B. Max Mustermann"></label>
      <label class="fld">E-Mail<input id="aMail" type="email" autocomplete="email" required></label>
-     <label class="fld" id="pwF">Passwort<input id="aPw" type="password" autocomplete="current-password"></label>
+     <label class="fld" id="pwF"><span id="pwL">Passwort</span><input id="aPw" type="password" autocomplete="current-password"></label>
+     <label class="fld" id="pw2F" hidden>Neues Passwort wiederholen<input id="aPw2" type="password" autocomplete="new-password"></label>
      <button class="btn pri wide" type="submit" id="aGo">Anmelden</button>
      <button class="link" type="button" id="aForgot">Passwort vergessen?</button>
      <p class="msg" id="aMsg" role="status"></p>
@@ -973,16 +974,19 @@ async function renderPilot(id){
 }
 
 /* Anmelden / Registrieren */
-let authMode='in';
+let authMode='in';const qs0=new URLSearchParams(location.search);let resetCode=qs0.get('mode')==='resetPassword'?qs0.get('oobCode'):null;if(resetCode)history.replaceState(null,'',location.pathname+location.search+'#login');
 function setAuthMode(m){authMode=m;
  document.querySelectorAll('#authMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
  document.querySelectorAll('.fld.up').forEach(e=>e.hidden=m!=='up');$('#pwF').hidden=m==='reset';$('#aForgot').hidden=m!=='in';
- $('#aGo').textContent={in:'Anmelden',up:'Konto erstellen',reset:'Link zum Zurücksetzen senden'}[m];
- $('#authTitle').textContent={in:'Anmelden',up:'Konto erstellen',reset:'Passwort zurücksetzen'}[m];
- $('#aPw').autocomplete=m==='up'?'new-password':'current-password';$('#aMsg').textContent='';
+ $('#pw2F').hidden=m!=='newpw';$('#authMode').hidden=m==='newpw';$('#aMail').readOnly=m==='newpw';$('#pwL').textContent=m==='newpw'?'Neues Passwort':'Passwort';
+ $('#aGo').textContent={in:'Anmelden',up:'Konto erstellen',reset:'Link zum Zurücksetzen senden',newpw:'Passwort speichern'}[m];
+ $('#authTitle').textContent={in:'Anmelden',up:'Konto erstellen',reset:'Passwort zurücksetzen',newpw:'Neues Passwort festlegen'}[m];
+ $('#aPw').autocomplete=m==='up'||m==='newpw'?'new-password':'current-password';$('#aMsg').textContent='';
 }
+async function startReset(){$('#authBox').hidden=false;$('#noCloud').hidden=true;setAuthMode('newpw');$('#aPw').value=$('#aPw2').value='';$('#aMail').value='';
+ try{$('#aMail').value=await auth.verifyPasswordResetCode(resetCode)}catch(e){resetCode=null;history.replaceState(null,'',location.pathname+'#login');setAuthMode('reset');const m=$('#aMsg');m.className='msg bad';m.textContent='Dieser Link ist abgelaufen oder wurde schon benutzt. Gib deine E-Mail-Adresse ein, dann bekommst du einen neuen.'}}
 function trErr(e){const c=e?.code||'',m=e?.message||String(e);
- return/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)?'E-Mail oder Passwort ist falsch.':c.includes('email-already-in-use')?'Für diese E-Mail gibt es schon ein Konto.':c.includes('weak-password')?'Das Passwort braucht mindestens 6 Zeichen.':c.includes('invalid-email')?'Die E-Mail-Adresse ist ungültig.':c.includes('too-many-requests')?'Zu viele Versuche. Bitte kurz warten.':c.includes('network-request-failed')?'Keine Verbindung zum Server.':c.includes('requires-recent-login')?'Bitte einmal ab- und wieder anmelden und es dann erneut versuchen.':c.includes('operation-not-allowed')?'Anmeldung mit E-Mail ist in Firebase noch nicht aktiviert.':/permission/i.test(c+m)?'Keine Berechtigung (Firestore-Regeln veröffentlicht?).':m}
+ return/expired-action-code|invalid-action-code/.test(c)?'Dieser Link ist abgelaufen oder wurde schon benutzt. Bitte einen neuen anfordern.':/invalid-credential|wrong-password|user-not-found|invalid-login/.test(c)?'E-Mail oder Passwort ist falsch.':c.includes('email-already-in-use')?'Für diese E-Mail gibt es schon ein Konto.':c.includes('weak-password')?'Das Passwort braucht mindestens 6 Zeichen.':c.includes('invalid-email')?'Die E-Mail-Adresse ist ungültig.':c.includes('too-many-requests')?'Zu viele Versuche. Bitte kurz warten.':c.includes('network-request-failed')?'Keine Verbindung zum Server.':c.includes('requires-recent-login')?'Bitte einmal ab- und wieder anmelden und es dann erneut versuchen.':c.includes('operation-not-allowed')?'Anmeldung mit E-Mail ist in Firebase noch nicht aktiviert.':/permission/i.test(c+m)?'Keine Berechtigung (Firestore-Regeln veröffentlicht?).':m}
 $('#authMode').onclick=e=>{const b=e.target.closest('button');if(b)setAuthMode(b.dataset.m)};
 $('#aForgot').onclick=()=>setAuthMode('reset');
 $('#authForm').onsubmit=async e=>{
@@ -991,7 +995,10 @@ $('#authForm').onsubmit=async e=>{
  if(!fb)return;if(!/^\S+@\S+\.\S+$/.test(mail))return say('Bitte eine gültige E-Mail-Adresse eingeben.');
  go.disabled=true;
  try{
-  if(authMode==='reset'){await auth.sendPasswordResetEmail(mail);say('Wenn es ein Konto mit dieser Adresse gibt, ist jetzt eine E-Mail mit einem Link unterwegs.',true)}
+  if(authMode==='newpw'){if(pw.length<6)throw new Error('Das Passwort braucht mindestens 6 Zeichen.');if(pw!==$('#aPw2').value)throw new Error('Die beiden Passwörter stimmen nicht überein.');
+   await auth.confirmPasswordReset(resetCode,pw);resetCode=null;history.replaceState(null,'',location.pathname+'#login');
+   await auth.signInWithEmailAndPassword(mail,pw);toast('Passwort geändert. Du bist angemeldet.');location.hash='feed'}
+  else if(authMode==='reset'){await auth.sendPasswordResetEmail(mail);say('Wenn es ein Konto mit dieser Adresse gibt, ist jetzt eine E-Mail mit einem Link unterwegs.',true)}
   else if(authMode==='in'){if(!pw)throw new Error('Bitte das Passwort eingeben.');await auth.signInWithEmailAndPassword(mail,pw);toast('Willkommen zurück!');location.hash='feed'}
   else{
    const u=$('#aUser').value.trim(),dn=$('#aName').value.trim()||u,lower=u.toLowerCase();
@@ -1062,7 +1069,7 @@ async function route(){
  document.body.style.overflow=isF&&innerWidth>900?'hidden':'';
  if(!isF)stop();
  if(h==='flights')renderList();else if(h==='stats')renderStats();else if(h==='rank')renderRank();else if(h==='feed')renderFeed();else if(h==='friends')renderFriends();
- else if(h==='login'){if(me){location.hash='account';return}$('#authBox').hidden=!fb;$('#noCloud').hidden=!!fb;setAuthMode('in');$('#aPw').value=''}
+ else if(h==='login'){if(resetCode&&fb){startReset();return}if(me){location.hash='account';return}$('#authBox').hidden=!fb;$('#noCloud').hidden=!!fb;setAuthMode('in');$('#aPw').value=''}
  else if(h==='account')renderAccount();else if(isP)renderPilot(h.slice(6));else openFlight(h.slice(7));
 }
 addEventListener('hashchange',route);
