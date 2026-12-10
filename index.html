@@ -73,6 +73,12 @@ main{min-height:calc(100% - 64px)}
 .hero p.sub{color:color-mix(in srgb,var(--ink) 78%,transparent);font-size:18px;max-width:560px}
 .lift{max-width:1240px;margin:calc(-1 * clamp(64px,8vw,100px)) auto 0;padding:0 max(3vw,16px);position:relative;z-index:2}
 /* Upload */
+.opts{display:flex;gap:8px;align-items:center;flex-wrap:wrap;margin-top:16px}
+.opts .lnk{display:inline-flex;align-items:center;gap:6px;min-height:0;padding:7px 14px;border-radius:999px;border:1px solid color-mix(in srgb,var(--line) 80%,transparent);background:color-mix(in srgb,var(--panel) 72%,transparent);backdrop-filter:blur(6px);color:var(--ink);font-family:inherit;font-weight:600;font-size:14px;line-height:1.2;cursor:pointer}
+.opts .lnk:hover{border-color:var(--acc);color:var(--acc)}
+.opts .lnk svg{width:15px;height:15px}
+.opts.over{outline:2px dashed var(--acc);outline-offset:6px;border-radius:12px}
+.opts .vis{font-size:14px}.opts .vis select{min-height:32px;font-size:14px;padding:4px 10px;border-radius:999px}
 .drop{background:var(--panel);border-radius:20px;box-shadow:var(--sh);padding:22px 24px;display:flex;align-items:center;gap:20px;flex-wrap:wrap;border:2px dashed transparent;transition:border-color .15s,background .15s}
 .drop.over{border-color:var(--acc);background:var(--acc2)}
 .drop .ico{width:56px;height:56px;border-radius:16px;background:var(--acc2);display:grid;place-items:center;flex:none}
@@ -244,20 +250,10 @@ tbody tr:hover{background:var(--soft)}
 </header>
 <main>
  <section id="vFlights">
-  <div class="hero">
-   <div class="in"><h1 id="lTitle">Flugbuch</h1><p class="sub">Condor-Flüge als IGC hochladen, auf der Karte nachfliegen und auswerten wie im Wettbewerb.</p></div></div>
-  <div class="lift">
-   <div class="drop" id="drop">
-    <div class="ico"><svg viewBox="0 0 24 24" fill="none" stroke="var(--acc)" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg></div>
-    <div class="txt"><b>IGC-Dateien hierher ziehen</b><span class="sub">Condor legt sie unter Dokumente › Condor3 (bzw. Condor2) › FlightTracks ab. Mehrere Dateien auf einmal sind möglich.</span></div>
-    <div class="acts">
-     <label class="vis" id="visRow" hidden>Sichtbarkeit <select id="vis"><option value="public">Öffentlich</option><option value="friends">Nur Gefährten</option><option value="private">Privat</option></select></label>
-     <button class="btn pri" type="button" id="up2">Dateien wählen</button>
-     <button class="btn" type="button" id="demo">Beispielflug</button>
-    </div>
-   </div>
-   <div class="banner" id="localBanner" hidden></div>
-  </div>
+  <div class="hero" style="padding-bottom:28px">
+   <div class="in"><h1 id="lTitle">Flugbuch</h1><p class="sub">Condor-Flüge als IGC hochladen, auf der Karte nachfliegen und auswerten wie im Wettbewerb.</p>
+    <div class="opts" id="drop"><button class="lnk" type="button" id="up2" title="Oder IGC-Dateien einfach ins Fenster ziehen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>IGC-Datei hochladen</button><button class="lnk" type="button" id="demo">Beispielflug</button><label class="vis" id="visRow" hidden>Sichtbarkeit <select id="vis"><option value="public">Öffentlich</option><option value="friends">Nur Gefährten</option><option value="private">Privat</option></select></label></div></div></div>
+  <div class="wrap" style="padding-top:0;padding-bottom:0"><div class="banner" id="localBanner" hidden></div></div>
   <div class="wrap" style="padding-top:0">
    <div class="bar"><input id="q" type="search" placeholder="Pilot, Flugzeug, Kennzeichen oder Datei suchen" aria-label="Suche">
     <select id="sort" aria-label="Sortierung"><option value="date">Neueste zuerst</option><option value="points">Meiste Punkte</option><option value="dist">Längste Strecke</option><option value="speed">Schnellste</option></select></div>
