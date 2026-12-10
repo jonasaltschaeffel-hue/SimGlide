@@ -49,6 +49,9 @@ Die Werte in `config.js` sind öffentlich und dürfen im Repo stehen. Was jeder 
 
 Wer die Firebase-Kommandozeile nutzt, kann Schritte 5 und 6 auch mit `firebase deploy --only firestore` erledigen (`firebase.json` und `firestore.indexes.json` liegen bei).
 
+### Passwort-zurücksetzen-Link auf SimGlide umleiten
+Damit der Link in der E-Mail direkt in SimGlide ein neues Passwort setzt: Firebase-Konsole → **Authentication → Templates → Password reset** → Stift → **Customize action URL** → `https://jonasaltschaeffel-hue.github.io/SimGlide/` eintragen und speichern. Dort lässt sich auch die Sprache auf Deutsch stellen.
+
 ### Speicherung
 
 - Konten: Firebase Authentication (E-Mail und Passwort)
