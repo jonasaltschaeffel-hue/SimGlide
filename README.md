@@ -13,7 +13,7 @@ Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung
 - **Barogramm**: Höhe, Vario oder Geschwindigkeit; Fadenkreuz mit Werten; Klick setzt den Segler auf die Karte; Ziehen markiert einen Abschnitt und zeigt dessen Werte (Dauer, Höhendifferenz, Ø Vario, Strecke, Geschwindigkeit, Gleitzahl).
 - **Wiedergabe** mit 10- bis 300-facher Geschwindigkeit (Leertaste: Start/Pause, Pfeiltasten: springen).
 - **Analyse**: Flugzeit, Max-Höhe, Kreisanteil, Ø Steigen, Steigwert-Verteilung, Thermikliste, Gleitflüge mit Gleitzahl, Kreisrichtung.
-- **Wertung** (eigene, angelehnt an Online-Wettbewerbe): Freie Strecke (bis 5 Schenkel), flaches Dreieck (×1,2) und FAI-Dreieck (×1,3), geteilt durch den Flugzeugindex (Richtwerte, pro Flug anpassbar).
+- **Wertung** (eigene, angelehnt an Online-Wettbewerbe): Freie Strecke (bis 5 Schenkel), flaches Dreieck (×1,2) und FAI-Dreieck (×1,3), geteilt durch den Flugzeugindex nach der [DAeC-Indexliste Wettbewerbe 2026](https://www.daec.de/media/files/Dateien/Sportarten/Segelflug/Downloads/DAeC_Indexliste_Wettbewerbe_2026.pdf), Tabelle „Klassenübergreifend“ (pro Flug anpassbar). Ältere Flüge mit automatisch vergebenem Index werden beim Laden umgestellt.
 - **Aufgabe**: Die in der IGC-Datei deklarierte Condor-Aufgabe (C-Datensätze) wird angezeigt und vereinfacht mit Zylindern geprüft (Abflug, Wendepunkte, Ankunft, Aufgabengeschwindigkeit).
 - **Rangliste**: Piloten-Wertung (Summe der 6 besten Flüge) und beste Einzelflüge, indexkorrigiert; Zeitraum Saison, Monat oder gesamt.
 - **Statistik**: Summen, Strecke pro Monat, Bestenliste, Rangliste nach Pilot und Flugzeug.
