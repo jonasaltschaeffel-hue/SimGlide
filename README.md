@@ -1,6 +1,6 @@
 # SimGlide – Flugbuch für Condor-IGC-Dateien
 
-Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung läuft sie komplett im Browser (Flüge in der IndexedDB). Mit der Online-Funktion (Firebase) gibt es Konten, online gespeicherte Flüge und Gefährten.
+Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung läuft sie komplett im Browser (Flüge in der IndexedDB). Mit der Online-Funktion (Firebase) gibt es Konten, online gespeicherte Flüge und Freunde.
 
 ## Starten
 - `index.html` doppelklicken (öffnet sich im Browser), oder
@@ -18,10 +18,10 @@ Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung
 - **Rangliste**: Piloten-Wertung (Summe der 6 besten Flüge) und beste Einzelflüge, indexkorrigiert; Zeitraum Saison, Monat oder gesamt.
 - **Statistik**: Summen, Strecke pro Monat, Bestenliste, Rangliste nach Pilot und Flugzeug.
 - **Konten** (mit Online-Funktion): registrieren, anmelden, Passwort zurücksetzen, Anzeigename ändern.
-- **Online-Flüge**: Hochgeladene Flüge liegen im Konto, mit Sichtbarkeit *Öffentlich*, *Nur Gefährten* oder *Privat* (pro Flug änderbar). Flüge, die vorher nur im Browser lagen, lassen sich ins Konto übertragen.
+- **Online-Flüge**: Hochgeladene Flüge liegen im Konto, mit Sichtbarkeit *Öffentlich*, *Nur Freunde* oder *Privat* (pro Flug änderbar). Flüge, die vorher nur im Browser lagen, lassen sich ins Konto übertragen.
 - **Entdecken**: die neuesten öffentlichen Flüge aller Piloten, auch ohne Anmeldung.
 - **Vergleich**: Jeder Flug wird automatisch mit anderen Flügen abgeglichen, die am selben Tag hochgeladen wurden, die sich mindestens 5 Minuten überschneiden und in derselben Gegend stattfanden (z. B. dieselbe Condor-Mehrspieler-Session). Bis zu 5 davon lassen sich einblenden: Spur auf der Karte, Höhe im Barogramm, mitfliegende Segler bei der Wiedergabe. Zusätzlich lässt sich jeder beliebige Flug von Hand dazulegen, nach Uhrzeit oder mit ausgerichteten Startzeiten.
-- **Gefährten**: Piloten suchen, Anfrage senden, annehmen oder ablehnen; eigene Seite mit den Flügen deiner Gefährten; Pilotenprofile mit Statistik.
+- **Freunde**: Piloten suchen, Anfrage senden, annehmen oder ablehnen; eigene Seite mit den Flügen deiner Freunde; Pilotenprofile mit Statistik.
 
 ## Online-Funktion einrichten (Firebase, einmalig ca. 10 Minuten)
 
@@ -43,13 +43,13 @@ Der kostenlose Firebase-Tarif („Spark“) reicht völlig aus. Eine Kreditkarte
    Wird einer vergessen, zeigt die App an der Stelle einen Link „Index jetzt in Firebase anlegen“.
 7. **Web-App registrieren:** Zahnrad → **Projekteinstellungen → Allgemein → Meine Apps → Web (`</>`)**, Spitznamen vergeben, *Firebase Hosting* nicht ankreuzen, **App registrieren**. Das angezeigte Objekt `firebaseConfig` in [`config.js`](config.js) bei `firebase:` einsetzen und committen.
 
-Nach ein bis zwei Minuten (GitHub Pages) erscheinen in der App *Entdecken*, *Gefährten* und *Anmelden*.
+Nach ein bis zwei Minuten (GitHub Pages) erscheinen in der App *Entdecken*, *Freunde* und *Anmelden*.
 
-Die Werte in `config.js` sind öffentlich und dürfen im Repo stehen. Was jeder lesen und schreiben darf, regelt [`firestore.rules`](firestore.rules): Private Flüge sieht nur der Besitzer, „Nur Gefährten“-Flüge nur bestätigte Gefährten, und niemand kann fremde Flüge ändern oder löschen.
+Die Werte in `config.js` sind öffentlich und dürfen im Repo stehen. Was jeder lesen und schreiben darf, regelt [`firestore.rules`](firestore.rules): Private Flüge sieht nur der Besitzer, „Nur Freunde“-Flüge nur bestätigte Freunde, und niemand kann fremde Flüge ändern oder löschen.
 
 Wer die Firebase-Kommandozeile nutzt, kann Schritte 5 und 6 auch mit `firebase deploy --only firestore` erledigen (`firebase.json` und `firestore.indexes.json` liegen bei).
 
 ### Speicherung
 
 - Konten: Firebase Authentication (E-Mail und Passwort)
-- Profile, Flüge, Gefährten: Firestore. Die IGC-Datei wird komprimiert in Teilen unter `flights/{id}/chunks` abgelegt, die Kennzahlen für Listen direkt im Flugdokument.
+- Profile, Flüge, Freunde: Firestore. Die IGC-Datei wird komprimiert in Teilen unter `flights/{id}/chunks` abgelegt, die Kennzahlen für Listen direkt im Flugdokument.

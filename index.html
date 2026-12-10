@@ -150,7 +150,7 @@ tbody tr:hover{background:var(--soft)}
 .seg{display:inline-flex;background:var(--soft);border:1px solid var(--line);border-radius:12px;padding:3px;gap:2px}
 .seg button{border:0;background:none;padding:0 14px;min-height:36px;border-radius:9px;cursor:pointer;font-weight:600;font-size:14px;color:var(--mute)}
 .seg button.on{background:var(--panel);color:var(--acc);box-shadow:0 1px 3px rgba(14,27,43,.12)}
-/* Gefährten, Profil, Konto */
+/* Freunde, Profil, Konto */
 .cols{display:grid;grid-template-columns:minmax(0,1fr) 360px;gap:24px;align-items:start}
 .prow{display:flex;gap:11px;align-items:center;padding:10px 0;border-bottom:1px solid var(--line)}
 .prow:last-child{border-bottom:0}.prow>div{flex:1}.prow a{color:inherit;text-decoration:none}.prow a:hover b{color:var(--acc)}
@@ -258,7 +258,7 @@ tbody tr:hover{background:var(--soft)}
  <section id="vFlights">
   <div class="hero" style="padding-bottom:56px"><img class="heroimg" src="img/hero.jpg" alt="" aria-hidden="true">
    <div class="in"><h1 id="lTitle">Flugbuch</h1><p class="sub">Condor-Flüge als IGC hochladen, auf der Karte nachfliegen und auswerten wie im Wettbewerb.</p>
-    <div class="opts" id="drop"><button class="lnk" type="button" id="up2" title="Oder IGC-Dateien einfach ins Fenster ziehen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>IGC-Datei hochladen</button><label class="vis" id="visRow" hidden>Sichtbarkeit <select id="vis"><option value="public">Öffentlich</option><option value="friends">Nur Gefährten</option><option value="private">Privat</option></select></label></div></div></div>
+    <div class="opts" id="drop"><button class="lnk" type="button" id="up2" title="Oder IGC-Dateien einfach ins Fenster ziehen"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 15V4m-5 5 5-5 5 5M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>IGC-Datei hochladen</button><label class="vis" id="visRow" hidden>Sichtbarkeit <select id="vis"><option value="public">Öffentlich</option><option value="friends">Nur Freunde</option><option value="private">Privat</option></select></label></div></div></div>
   <div class="wrap" style="padding-top:0;padding-bottom:0"><div class="banner" id="localBanner" hidden></div></div>
   <div class="wrap" style="padding-top:0">
    <div class="bar"><input id="q" type="search" placeholder="Pilot, Flugzeug, Kennzeichen oder Datei suchen" aria-label="Suche">
@@ -276,7 +276,7 @@ tbody tr:hover{background:var(--soft)}
  </section>
  <section id="vFriends" hidden>
   <div class="hero"><img class="heroimg" src="img/hero.jpg" alt="" aria-hidden="true">
-   <div class="in"><h1>Gefährten</h1><p class="sub">Die neuesten Flüge deiner Gefährten, Anfragen und Pilotensuche.</p></div></div>
+   <div class="in"><h1>Freunde</h1><p class="sub">Die neuesten Flüge deiner Freunde, Anfragen und Pilotensuche.</p></div></div>
   <div class="lift" style="padding-bottom:56px">
    <div class="cols">
     <div id="friendFlights" class="grid"></div>
@@ -537,13 +537,17 @@ async function renderList(){
  L.sort((a,b)=>{const A=key(a),B=key(b);return A<B?1:A>B?-1:0});
  cardsInto(el,L,all.length?'Keine Flüge passen zur Suche.':'Noch keine Flüge. Lade eine IGC-Datei aus Condor hoch.');
 }
-const tileBusy=new Set(),tileCache=new Map();
-async function fixTiles(L){for(const o of L){const cached=tileCache.get(o.id);if(cached){Object.assign(o,cached);const c=document.querySelector(`.card[data-id="${CSS.escape(o.id)}"]`);if(c)c.outerHTML=cardHTML(o);continue}if(tileBusy.has(o.id))continue;tileBusy.add(o.id);
- try{const full=o.cloud?await cloud.get(o.id):await dbGet(o.id);if(!full?.igc)continue;const fx=parseIGC(full.igc).fx,n=fx.length;if(n<2)continue;
-  const th=thumbGeo({la:fx.map(f=>f[1]),lo:fx.map(f=>f[2]),to:0,ld:n-1});o.thumb=th.d;o.tile=th.tile;tileCache.set(o.id,{thumb:th.d,tile:th.tile});
-  if(!o.cloud)await dbPut({...full,thumb:th.d,tile:th.tile});else if(me&&o.user_id===me.id)await FL().doc(o.id).update({thumb:th.d,tile:th.tile});
-  const c=document.querySelector(`.card[data-id="${CSS.escape(o.id)}"]`);if(c)c.outerHTML=cardHTML(o);
- }catch(e){}}}
+const tileBusy=new Set(),tileCache=new Map((()=>{try{return Object.entries(JSON.parse(localStorage.getItem('sg_tiles')||'{}'))}catch(e){return[]}})());
+const saveTiles=()=>{try{localStorage.setItem('sg_tiles',JSON.stringify(Object.fromEntries([...tileCache].slice(-150))))}catch(e){}};
+const swapCard=o=>{const c=document.querySelector(`.card[data-id="${CSS.escape(o.id)}"]`);if(c)c.outerHTML=cardHTML(o)};
+async function fixOne(o){if(tileBusy.has(o.id))return;tileBusy.add(o.id);
+ try{const full=o.cloud?await cloud.get(o.id):await dbGet(o.id);if(!full?.igc)return;const fx=parseIGC(full.igc).fx,n=fx.length;if(n<2)return;
+  const th=thumbGeo({la:fx.map(f=>f[1]),lo:fx.map(f=>f[2]),to:0,ld:n-1});o.thumb=th.d;o.tile=th.tile;
+  if(!o.cloud)await dbPut({...full,thumb:th.d,tile:th.tile});else if(me&&o.user_id===me.id)await FL().doc(o.id).update({thumb:th.d,tile:th.tile});else{tileCache.set(o.id,{thumb:th.d,tile:th.tile});saveTiles()}
+  swapCard(o);
+ }catch(e){}finally{tileBusy.delete(o.id)}}
+async function fixTiles(L){const todo=[];for(const o of L){const c=tileCache.get(o.id);if(c){Object.assign(o,c);swapCard(o)}else todo.push(o)}
+ const run=async()=>{while(todo.length)await fixOne(todo.shift())};await Promise.all([run(),run(),run(),run()])}
 
 /* ---------- Statistik ---------- */
 let rk={per:'year',mode:'pil'};
@@ -566,7 +570,7 @@ async function renderRank(){
   body=`<div class="box"><div class="scroll"><table class="rk"><thead><tr><th>#</th><th>Pilot</th><th>Flüge</th><th>km gesamt</th><th>Bester Flug</th><th>Punkte</th></tr></thead><tbody>${rows.map((x,i)=>`<tr${x.o.cloud?` data-pilot="${esc(x.o.user_id)}"`:''}${me&&x.o.user_id===me.id?' class="mine"':''}><td><span class="pos p${i+1}">${i+1}</span></td><td><div class="who">${av(ownerName(x.o))}<b>${esc(ownerName(x.o))}</b></div></td><td>${x.fl.length}</td><td>${nf(x.km,0)}</td><td>${nf(x.fl[0].points,1)}</td><td><b>${nf(x.sum,1)}</b></td></tr>`).join('')}</tbody></table></div></div>`}
  else{const rows=[...L].sort((a,b)=>b.points-a.points).slice(0,100);
   body=`<div class="box"><div class="scroll"><table class="rk"><thead><tr><th>#</th><th>Pilot</th><th>Flugzeug</th><th>Index</th><th>km</th><th>km/h</th><th>Datum</th><th>Punkte</th></tr></thead><tbody>${rows.map((o,i)=>`<tr data-id="${esc(o.id)}"${me&&o.user_id===me.id?' class="mine"':''}><td><span class="pos p${i+1}">${i+1}</span></td><td><div class="who">${av(ownerName(o))}<b>${esc(ownerName(o))}</b></div></td><td>${esc(o.glider)}</td><td>${o.index??100}</td><td>${nf(o.km,1)} <small>${esc(o.type)}</small></td><td>${o.speed?nf(o.speed,1):'–'}</td><td>${esc(fdate(o.date))}</td><td><b>${nf(o.points,1)}</b></td></tr>`).join('')}</tbody></table></div></div>`}
- v.innerHTML=`<h1>Rangliste</h1><p class="sub">${fb?'Öffentliche Flüge, deine eigenen und die deiner Gefährten.':'Alle Flüge in diesem Browser.'} Punkte sind indexkorrigiert: km × Faktor × 100 ÷ Flugzeugindex.</p>
+ v.innerHTML=`<h1>Rangliste</h1><p class="sub">${fb?'Öffentliche Flüge, deine eigenen und die deiner Freunde.':'Alle Flüge in diesem Browser.'} Punkte sind indexkorrigiert: km × Faktor × 100 ÷ Flugzeugindex.</p>
  <div class="rkbar">${seg('per',[['year','Saison '+y],['month','Dieser Monat'],['all','Gesamt']])}${seg('mode',[['pil','Piloten'],['fl','Einzelflüge']])}</div>
  ${body}<p class="hint">${rk.mode==='pil'?'Piloten-Wertung: Summe der 6 besten Flüge im Zeitraum.':'Die 100 besten Einzelflüge im Zeitraum.'} Zeitraum nach Upload-Datum.</p>`}
 $('#vRank').addEventListener('click',e=>{const b=e.target.closest('[data-rk] button');if(b){rk[b.parentElement.dataset.rk]=b.dataset.v;renderRank();return}
@@ -675,7 +679,7 @@ function renderPane(){
   <h2 style="margin-top:16px">Pilot und Index</h2><div class="row"><input id="pil" value="${esc(F.h.pilot||'')}" aria-label="Pilotenname" style="width:auto;flex:1"></div><div class="row"><label for="idx">Flugzeugindex</label><input id="idx" type="number" min="50" max="160" step="1" value="${F.index}"><button class="btn pri" id="saveIdx" type="button">${cur.own?'Übernehmen':'Neu berechnen'}</button></div>
   <p class="hint">Punkte = km × Faktor × 100 ÷ Index. Freie Strecke: bis zu 5 Schenkel über 6 Punkte. Dreieck: Umfang minus Abstand Start–Ende (höchstens 20 % des Umfangs); FAI-Dreieck mit jedem Schenkel ≥ 28 %. Die Indexwerte sind Richtwerte und hier anpassbar; es ist eine eigene Wertung, keine offizielle.</p>`}
  if(tabNow==='mt'){
-  const hint='<p class="hint">Automatisch abgeglichen werden Flüge, die am selben Tag hochgeladen wurden, sich mindestens 5 Minuten überschneiden und höchstens 200 km entfernt waren, z. B. aus derselben Condor-Mehrspieler-Session. Berücksichtigt werden öffentliche Flüge, deine eigenen und die deiner Gefährten'+(fb?'':' (ohne Konto: die Flüge in diesem Browser)')+'.</p>';
+  const hint='<p class="hint">Automatisch abgeglichen werden Flüge, die am selben Tag hochgeladen wurden, sich mindestens 5 Minuten überschneiden und höchstens 200 km entfernt waren, z. B. aus derselben Condor-Mehrspieler-Session. Berücksichtigt werden öffentliche Flüge, deine eigenen und die deiner Freunde'+(fb?'':' (ohne Konto: die Flüge in diesem Browser)')+'.</p>';
   const row=(m,c,sub)=>`<div class="mrow"><label><input type="checkbox" data-cmp="${esc(m.id)}"${c?' checked':''}><i style="background:${c?c.color:'transparent'};border-color:${c?c.color:'var(--line)'}"></i><span><b>${esc(ownerName(m))}</b><small>${sub}</small></span></label><a class="mopen" href="#flight-${esc(m.id)}">Öffnen</a></div>`;
   const er=matchErr?`<p class="sub">${errHTML(matchErr)}</p>`:'';
   let h='<h2>Zur gleichen Zeit</h2>'+er+(matches===null?'<p class="sub">Suche nach Flügen zur gleichen Zeit …</p>':!matches.length?'<p class="sub">Keine anderen Flüge zur gleichen Zeit gefunden.</p>':matches.map(m=>row(m,cmp.get(m.id),`${esc(m.glider)} · ${hms(m.t_start)}–${hms(m.t_end)} · ${dur(m.overlap)} gemeinsam · ${nf(m.points,1)} P`)).join(''));
@@ -825,14 +829,14 @@ document.addEventListener('keydown',e=>{if($('#vFlight').hidden||/INPUT|SELECT/.
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawChart);
 
 
-/* ---------- Online (Firebase): Konten, Flüge, Gefährten ---------- */
+/* ---------- Online (Firebase): Konten, Flüge, Freunde ---------- */
 const CFG=window.SIMGLIDE_CONFIG||{};
 let fb=null,auth=null,fsdb=null;
 try{if(CFG.firebase?.apiKey&&window.firebase){firebase.initializeApp(CFG.firebase);auth=firebase.auth();fsdb=firebase.firestore();
  if(CFG.emulator){auth.useEmulator('http://127.0.0.1:9099');fsdb.useEmulator('127.0.0.1',8085)}fb=true}}catch(e){console.warn(e)}
 let me=null,relCache=null,registering=false;
 const FID=/^[A-Za-z0-9_-]{6,128}$/;
-const VIS={public:'Öffentlich',friends:'Nur Gefährten',private:'Privat'};
+const VIS={public:'Öffentlich',friends:'Nur Freunde',private:'Privat'};
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
 const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,date:r.created_at?.toMillis?upDate(r.created_at.toMillis()):(r.flight_date||''),fdRaw:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',tile:r.tile||null,t_start:r.t_start??null,t_end:r.t_end??null,lat_c:r.lat_c??null,lon_c:r.lon_c??null,added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
 const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||'',duration_s:Math.round(o.dur||0),km:o.km??0,score_type:o.type||'',points:o.points??0,speed:o.speed??null,glider_index:o.index??100,radius:o.radius??null,task_speed:o.task??null,thumb:o.thumb||'',tile:o.tile||null,t_start:o.t_start??null,t_end:o.t_end??null,lat_c:o.lat_c??null,lon_c:o.lon_c??null});
@@ -873,7 +877,7 @@ function cardHTML(o){const nm=ownerName(o),st=(o.thumb||'').match(/^M([\d.]+) ([
   <div class="pills"><span class="pill">${esc(fdate(o.date))}</span>${o.cloud&&o.visibility!=='public'?`<span class="pill">${esc(VIS[o.visibility])}</span>`:''}</div></div>
   <div class="cb"><div class="who">${av(nm)}<div><b>${esc(nm)}</b><small>${esc(o.glider)}${o.cid?' · '+esc(o.cid):''}</small></div></div>
   <div class="kp"><div><b>${nf(o.points,1)}</b>Punkte</div><div><b>${nf(o.km,1)}</b>km ${esc(o.type)}</div><div><b>${nf(o.speed,1)}</b>km/h</div></div></div></button>`}
-const cardsInto=(el,L,empty)=>{el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`;fixTiles(L.filter(o=>!o.tile))};
+const cardsInto=(el,L,empty)=>{L.forEach(o=>{if(!o.tile){const c=tileCache.get(o.id);if(c)Object.assign(o,c)}});el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`;fixTiles(L.filter(o=>!o.tile))};
 
 async function loadMe(user){
  if(!user){me=null;return}const fbn=(user.email||'pilot').split('@')[0];let p=null;
@@ -881,7 +885,7 @@ async function loadMe(user){
  me={id:user.uid,email:user.email||'',username:p?.username||fbn,display_name:p?.display_name||p?.username||fbn};
 }
 function renderHeader(){
- const items=fb?[['feed','Entdecken'],...(me?[['friends','Gefährten']]:[]),['flights',me?'Meine Flüge':'Flugbuch'],['rank','Rangliste'],['stats','Statistik']]:[['flights','Flüge'],['rank','Rangliste'],['stats','Statistik']];
+ const items=fb?[['feed','Entdecken'],...(me?[['friends','Freunde']]:[]),['flights',me?'Meine Flüge':'Flugbuch'],['rank','Rangliste'],['stats','Statistik']]:[['flights','Flüge'],['rank','Rangliste'],['stats','Statistik']];
  $('#nav').innerHTML=items.map(([k,l])=>`<a href="#${k}" data-v="${k}">${l}${k==='friends'?'<i class="badge" id="reqBadge" hidden></i>':''}</a>`).join('');
  const a=$('#acct');a.hidden=!fb;
  if(me){a.href='#account';a.className='chip';a.innerHTML=`${av(me.display_name,'sm')}<span class="un">${esc(me.username)}</span>`}
@@ -900,7 +904,7 @@ async function renderFeed(){const el=$('#feedList');
 function filterFeed(){const s=$('#fq').value.toLowerCase();
  cardsInto($('#feedList'),feedCache.filter(o=>[ownerName(o),o.owner?.username,o.glider,o.pilot,o.cid].join(' ').toLowerCase().includes(s)),feedCache.length?'Keine Flüge passen zur Suche.':'Noch keine öffentlichen Flüge. Lade den ersten hoch!')}
 
-/* Gefährten */
+/* Freunde */
 async function profiles(ids){const P={};await Promise.all(ids.map(async id=>{try{const d=await US().doc(id).get();if(d.exists)P[id]={id,...d.data()}}catch(e){}}));return P}
 async function rels(){
  const[fs,inc,out]=await Promise.all([US().doc(me.id).collection('friends').get(),fsdb.collection('friend_requests').where('to','==',me.id).get(),fsdb.collection('friend_requests').where('from','==',me.id).get()]);
@@ -913,7 +917,7 @@ async function rels(){
  return R;
 }
 const prow=(p,acts)=>`<div class="prow">${av(p.display_name||p.username)}<div><a href="#pilot-${esc(p.id)}"><b>${esc(p.display_name||p.username)}</b></a><small>@${esc(p.username)}</small></div>${acts}</div>`;
-const faBtn=(st,id)=>{id=esc(id);return st==='friend'?`<button class="btn sm" data-fa="remove" data-uid="${id}" type="button">Gefährte ✓</button>`:st==='out'?`<button class="btn sm" data-fa="cancel" data-uid="${id}" type="button">Angefragt</button>`:st==='in'?`<button class="btn sm pri" data-fa="accept" data-uid="${id}" type="button">Annehmen</button>`:`<button class="btn sm pri" data-fa="add" data-uid="${id}" type="button">Hinzufügen</button>`};
+const faBtn=(st,id)=>{id=esc(id);return st==='friend'?`<button class="btn sm" data-fa="remove" data-uid="${id}" type="button">Freund ✓</button>`:st==='out'?`<button class="btn sm" data-fa="cancel" data-uid="${id}" type="button">Angefragt</button>`:st==='in'?`<button class="btn sm pri" data-fa="accept" data-uid="${id}" type="button">Annehmen</button>`:`<button class="btn sm pri" data-fa="add" data-uid="${id}" type="button">Hinzufügen</button>`};
 async function renderFriends(){
  if(!me){location.hash=fb?'login':'flights';return}
  const fl=$('#friendFlights');loading(fl);let R;
@@ -922,9 +926,9 @@ async function renderFriends(){
  const rb=$('#reqBox');rb.hidden=!(R.incoming.length||R.outgoing.length);
  rb.innerHTML=(R.incoming.length?`<h2>Anfragen an dich</h2>${R.incoming.map(p=>prow(p,faBtn('in',p.id)+`<button class="btn sm" data-fa="decline" data-uid="${esc(p.id)}" type="button">Ablehnen</button>`)).join('')}`:'')
   +(R.outgoing.length?`<h2 style="margin-top:${R.incoming.length?14:0}px">Gesendete Anfragen</h2>${R.outgoing.map(p=>prow(p,faBtn('out',p.id))).join('')}`:'');
- $('#friendBox').innerHTML=`<h2>Deine Gefährten (${R.friends.length})</h2>`+(R.friends.length?R.friends.map(p=>prow(p,faBtn('friend',p.id))).join(''):'<p class="sub">Noch keine Gefährten. Suche oben nach Piloten und sende eine Anfrage.</p>');
+ $('#friendBox').innerHTML=`<h2>Deine Freunde (${R.friends.length})</h2>`+(R.friends.length?R.friends.map(p=>prow(p,faBtn('friend',p.id))).join(''):'<p class="sub">Noch keine Freunde. Suche oben nach Piloten und sende eine Anfrage.</p>');
  if($('#pq').value)searchPilots();
- try{cardsInto(fl,await cloud.ofUsers(R.friends.map(p=>p.id)),R.friends.length?'Deine Gefährten haben noch keine Flüge geteilt.':'Hier erscheinen die Flüge deiner Gefährten, sobald ihr verbunden seid.')}catch(e){fl.innerHTML=errBox(e)}
+ try{cardsInto(fl,await cloud.ofUsers(R.friends.map(p=>p.id)),R.friends.length?'Deine Freunde haben noch keine Flüge geteilt.':'Hier erscheinen die Flüge deiner Freunde, sobald ihr verbunden seid.')}catch(e){fl.innerHTML=errBox(e)}
 }
 let searchT=null;
 async function searchPilots(){
@@ -942,9 +946,9 @@ async function friendAction(btn){
  try{
   if(!relCache)relCache=await rels();
   const st=relCache.st[id],reqs=relCache.reqs[id]||[];
-  if(a==='accept'||(a==='add'&&st==='in')){const b=fsdb.batch();b.set(FR(me.id,id),{since:TS()});b.set(FR(id,me.id),{since:TS()});reqs.forEach(r=>b.delete(RQ(r)));await b.commit();toast('Ihr seid jetzt Gefährten')}
+  if(a==='accept'||(a==='add'&&st==='in')){const b=fsdb.batch();b.set(FR(me.id,id),{since:TS()});b.set(FR(id,me.id),{since:TS()});reqs.forEach(r=>b.delete(RQ(r)));await b.commit();toast('Ihr seid jetzt Freunde')}
   else if(a==='add'){await RQ(me.id+'_'+id).set({from:me.id,to:id,created_at:TS()});toast('Anfrage gesendet')}
-  else if(a==='remove'){const b=fsdb.batch();b.delete(FR(me.id,id));b.delete(FR(id,me.id));reqs.forEach(r=>b.delete(RQ(r)));await b.commit();toast('Gefährte entfernt')}
+  else if(a==='remove'){const b=fsdb.batch();b.delete(FR(me.id,id));b.delete(FR(id,me.id));reqs.forEach(r=>b.delete(RQ(r)));await b.commit();toast('Freund entfernt')}
   else{const b=fsdb.batch();reqs.forEach(r=>b.delete(RQ(r)));await b.commit();toast(a==='decline'?'Anfrage abgelehnt':'Anfrage zurückgezogen')}
  }catch(e){toast('Fehler: '+trErr(e))}
  relCache=null;route();
@@ -961,10 +965,10 @@ async function renderPilot(id){
   const L=st==='self'?await cloud.mine():await cloud.ofUser(id,st==='friend'?['public','friends']:['public'],200);
   const sum=f=>L.reduce((s,o)=>s+(f(o)||0),0),since=p.created_at?.toDate?.();
   v.innerHTML=`<div class="phead">${av(nm,'xl')}<div><h1>${esc(nm)}</h1><p class="sub">@${esc(p.username)}${since?' · dabei seit '+since.toLocaleDateString('de-DE',{month:'long',year:'numeric'}):''}</p></div>
-   ${st==='self'?'<a class="btn" href="#account">Profil bearbeiten</a>':me?faBtn(st,id):'<a class="btn pri" href="#login">Anmelden, um Gefährten zu werden</a>'}</div>
+   ${st==='self'?'<a class="btn" href="#account">Profil bearbeiten</a>':me?faBtn(st,id):'<a class="btn pri" href="#login">Anmelden, um Freunde zu werden</a>'}</div>
    <div class="tiles"><div class="tile"><span>Flüge</span><b>${L.length}</b></div><div class="tile"><span>Flugzeit</span><b>${nf(sum(o=>o.dur)/3600,1)} h</b></div><div class="tile"><span>Wertungsstrecke</span><b>${nf(sum(o=>o.km),0)} km</b></div><div class="tile"><span>Bester Flug</span><b>${nf(Math.max(0,...L.map(o=>o.points||0)),1)} P</b></div></div>
    <h2>Flüge</h2><div class="grid" id="pList"></div>`;
-  cardsInto($('#pList'),L,st==='friend'||st==='self'?'Noch keine Flüge.':'Keine sichtbaren Flüge. Manche Flüge sind nur für Gefährten sichtbar.');
+  cardsInto($('#pList'),L,st==='friend'||st==='self'?'Noch keine Flüge.':'Keine sichtbaren Flüge. Manche Flüge sind nur für Freunde sichtbar.');
  }catch(e){v.innerHTML=errBox(e)}
 }
 
