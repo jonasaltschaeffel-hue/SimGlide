@@ -19,6 +19,7 @@ Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung
 - **Konten** (mit Online-Funktion): registrieren, anmelden, Passwort zurücksetzen, Anzeigename ändern.
 - **Online-Flüge**: Hochgeladene Flüge liegen im Konto, mit Sichtbarkeit *Öffentlich*, *Nur Gefährten* oder *Privat* (pro Flug änderbar). Flüge, die vorher nur im Browser lagen, lassen sich ins Konto übertragen.
 - **Entdecken**: die neuesten öffentlichen Flüge aller Piloten, auch ohne Anmeldung.
+- **Zeitgleich**: Jeder Flug wird automatisch mit anderen Flügen vom selben Tag abgeglichen, die sich mindestens 5 Minuten überschneiden und in derselben Gegend stattfanden (z. B. dieselbe Condor-Mehrspieler-Session). Bis zu 5 davon lassen sich einblenden: Spur auf der Karte, Höhe im Barogramm, mitfliegende Segler bei der Wiedergabe.
 - **Gefährten**: Piloten suchen, Anfrage senden, annehmen oder ablehnen; eigene Seite mit den Flügen deiner Gefährten; Pilotenprofile mit Statistik.
 
 ## Online-Funktion einrichten (Firebase, einmalig ca. 10 Minuten)

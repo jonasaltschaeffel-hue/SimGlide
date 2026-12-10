@@ -144,6 +144,12 @@ nav{overflow-x:auto;scrollbar-width:none}nav a{flex:none}
 .phead{display:flex;gap:18px;align-items:center;flex-wrap:wrap;margin-bottom:6px}.phead>div{flex:1 1 220px}
 .owner{font-size:13px;color:var(--mute);margin-top:10px;display:flex;gap:8px;align-items:center;flex-wrap:wrap}.owner select{min-height:32px;font-size:13px}
 .vis{display:flex;align-items:center;gap:8px;font-size:14px;font-weight:600}
+.mrow{display:flex;align-items:center;gap:10px;padding:9px 0;border-bottom:1px solid var(--line)}
+.mrow label{display:flex;gap:10px;align-items:center;flex:1;cursor:pointer}
+.mrow input{min-height:0;width:18px;height:18px;margin:0;accent-color:var(--acc);flex:none}
+.mrow i{width:14px;height:14px;border-radius:4px;border:2px solid var(--line);flex:none}
+.mrow b{display:block;font-size:14px}.mrow small{display:block;color:var(--mute);font-size:12px}
+.mopen{font-size:13px;font-weight:600;flex:none}
 @media(max-width:900px){
  .cols{grid-template-columns:1fr}
  .fv{grid-template-columns:1fr;grid-template-rows:55vh 250px auto;grid-template-areas:"map" "chart" "side";height:auto}
@@ -404,7 +410,8 @@ const dbDel=async id=>{mem.delete(id);await tx('readwrite',s=>s.delete(id))};
 const dbGet=async id=>(await tx('readonly',s=>s.get(id)))||mem.get(id);
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16)};
 
-function meta(F,o){const b=F.best;return{...o,pilot:o.pilot??F.h.pilot??'Unbekannt',glider:F.h.glider||'Unbekannt',reg:F.h.reg||'',cid:F.h.cid||'',date:F.h.date||'',dur:F.stats.dur,km:b.km,type:b.type,points:b.points,speed:b.speed,index:F.index,thumb:thumbPath(F),task:F.taskRes?.done?F.taskRes.speed:null}}
+function geoOf(F){let a=90,b=-90,c=180,d=-180;for(let i=F.to;i<=F.ld;i+=5){a=Math.min(a,F.la[i]);b=Math.max(b,F.la[i]);c=Math.min(c,F.lo[i]);d=Math.max(d,F.lo[i])}return{t_start:Math.round(F.stats.start),t_end:Math.round(F.stats.end),lat_c:+((a+b)/2).toFixed(4),lon_c:+((c+d)/2).toFixed(4)}}
+function meta(F,o){const b=F.best;return{...o,...geoOf(F),pilot:o.pilot??F.h.pilot??'Unbekannt',glider:F.h.glider||'Unbekannt',reg:F.h.reg||'',cid:F.h.cid||'',date:F.h.date||'',dur:F.stats.dur,km:b.km,type:b.type,points:b.points,speed:b.speed,index:F.index,thumb:thumbPath(F),task:F.taskRes?.done?F.taskRes.speed:null}}
 async function addFiles(files){
  let ok=0,last=null,dup=0;const vis=$('#vis').value;
  for(const f of files){
@@ -497,10 +504,13 @@ async function openFlight(id){
  try{o=id.includes('_')?(fb?await cloud.get(id):null):await dbGet(id)}catch(e){toast('Fehler: '+e.message)}
  if(!o){toast('Flug nicht gefunden oder nicht sichtbar');location.hash=home();return}
  o.own=!o.cloud||!!(me&&me.id===o.user_id);
- cur=o;stop();sel=null;
+ clearCmp();matches=null;matchErr=null;cur=o;stop();sel=null;
  try{F=analyze(parseIGC(o.igc),{index:o.index,radius:o.radius})}catch(e){toast('Flug konnte nicht gelesen werden: '+e.message);return}
  if(o.pilot)F.h={...F.h,pilot:o.pilot};
+ const hadGeo=o.t_start!=null&&o.lat_c!=null;Object.assign(o,geoOf(F));o.date=o.date||F.h.date||'';
  cursorI=F.to;renderSide();initMap();
+ {const oid=o.id;findMatches(o).then(m=>{if(cur?.id!==oid)return;matches=m;markMtTab();if(tabNow==='mt')renderPane()}).catch(e=>{if(cur?.id!==oid)return;matches=[];matchErr=e;markMtTab();if(tabNow==='mt')renderPane()})}
+ if(o.own&&!hadGeo)persist().catch(()=>{});
  if(map){map.invalidateSize();drawTrack();drawOverlays();if(layers.cur)map.removeLayer(layers.cur);layers.cur=L.marker([F.la[cursorI],F.lo[cursorI]],{icon:glider(),interactive:false,zIndexOffset:1000}).addTo(map);map.fitBounds(layers.track.getBounds(),{padding:[30,30]})}
  else{$('#mapNote').textContent='Kartenbibliothek nicht geladen';$('#mapNote').hidden=false}
  $('#selbox').hidden=true;$('#clrSel').hidden=true;
@@ -513,7 +523,7 @@ function renderSide(){
  <div class="who"><span class="av">${esc(initials(F.h.pilot))}</span><div><b>${esc(F.h.pilot||'Unbekannt')}</b><small>${esc(F.h.glider||'Unbekannt')}${F.h.reg?' · '+esc(F.h.reg):''}${F.h.cid?' · '+esc(F.h.cid):''}<br>${esc(fdate(F.h.date))} · ${hms(s.start)}–${hms(s.end)}${F.h.site?' · '+esc(F.h.site):''}</small></div></div>
  ${o.cloud?`<div class="owner">Hochgeladen von <a href="#pilot-${esc(o.user_id)}">${esc(ownerName(o))}</a>${o.own?`<select id="visSel" aria-label="Sichtbarkeit">${Object.entries(VIS).map(([k,l])=>`<option value="${k}"${k===o.visibility?' selected':''}>${l}</option>`).join('')}</select>`:`<span class="pill">${esc(VIS[o.visibility])}</span>`}</div>`:''}</div>
  <div class="big"><div><b>${nf(b.points,1)}</b><span>Punkte</span></div><div><b>${nf(b.km,1)}</b><span>km ${esc(b.type)}</span></div><div><b>${nf(b.speed,1)}</b><span>km/h</span></div></div>
- <div class="tabs" role="tablist">${[['ov','Übersicht'],['th','Thermik'],['gl','Gleiten'],['sc','Wertung'],['tk','Aufgabe']].map(([k,l])=>`<button class="tab${k===tabNow?' on':''}" data-t="${k}" role="tab" type="button">${l}</button>`).join('')}</div>
+ <div class="tabs" role="tablist">${[['ov','Übersicht'],['th','Thermik'],['gl','Gleiten'],['sc','Wertung'],['tk','Aufgabe'],['mt','Zeitgleich'+(matches?.length?` (${matches.length})`:'')]].map(([k,l])=>`<button class="tab${k===tabNow?' on':''}" data-t="${k}" role="tab" type="button">${l}</button>`).join('')}</div>
  <div class="pane" id="pane"></div>`;
  renderPane();
 }
@@ -534,6 +544,12 @@ function renderPane(){
   <h2 style="margin-top:16px">Wertungsschenkel</h2><div class="scroll"><table><thead><tr><th>Punkt</th><th>Zeit</th><th>Höhe</th><th>Schenkel</th></tr></thead><tbody>${F.best.pts.map((i,k,a)=>`<tr data-s="${i}"><td>${k?k===a.length-1?'Ende':'WP '+k:'Start'}</td><td>${hms(F.t[i])}</td><td>${nf(F.al[i])} m</td><td>${k?nf(hav(F.la[a[k-1]],F.lo[a[k-1]],F.la[i],F.lo[i]),1)+' km':''}</td></tr>`).join('')}</tbody></table></div>
   <h2 style="margin-top:16px">Pilot und Index</h2><div class="row"><input id="pil" value="${esc(F.h.pilot||'')}" aria-label="Pilotenname" style="width:auto;flex:1"></div><div class="row"><label for="idx">Flugzeugindex</label><input id="idx" type="number" min="50" max="160" step="1" value="${F.index}"><button class="btn pri" id="saveIdx" type="button">${cur.own?'Übernehmen':'Neu berechnen'}</button></div>
   <p class="hint">Punkte = km × Faktor × 100 ÷ Index. Freie Strecke: bis zu 5 Schenkel über 6 Punkte. Dreieck: Umfang minus Abstand Start–Ende (höchstens 20 % des Umfangs); FAI-Dreieck mit jedem Schenkel ≥ 28 %. Die Indexwerte sind Richtwerte und hier anpassbar; es ist eine eigene Wertung, keine offizielle.</p>`}
+ if(tabNow==='mt'){
+  const hint='<p class="hint">Abgeglichen werden automatisch Flüge vom selben Tag, die sich mindestens 5 Minuten überschneiden und höchstens 200 km entfernt waren, z. B. aus derselben Condor-Mehrspieler-Session. Berücksichtigt werden öffentliche Flüge, deine eigenen und die deiner Gefährten'+(fb?'':' (ohne Konto: die Flüge in diesem Browser)')+'. Eingeblendete Flüge erscheinen auf der Karte, im Höhen-Barogramm und bei der Wiedergabe.</p>';
+  if(matches===null){p.innerHTML='<p class="sub">Suche nach Flügen zur gleichen Zeit …</p>'+hint;return}
+  const er=matchErr?`<p class="sub">${errHTML(matchErr)}</p>`:'';
+  if(!matches.length){p.innerHTML=er+'<p class="sub">Keine anderen Flüge zur gleichen Zeit gefunden.</p>'+hint;return}
+  p.innerHTML=er+matches.map(m=>{const c=cmp.get(m.id);return`<div class="mrow"><label><input type="checkbox" data-cmp="${esc(m.id)}"${c?' checked':''}><i style="background:${c?c.color:'transparent'};border-color:${c?c.color:'var(--line)'}"></i><span><b>${esc(ownerName(m))}</b><small>${esc(m.glider)} · ${hms(m.t_start)}–${hms(m.t_end)} · ${dur(m.overlap)} gemeinsam · ${nf(m.points,1)} P</small></span></label><a class="mopen" href="#flight-${esc(m.id)}">Öffnen</a></div>`}).join('')+hint;return}
  if(tabNow==='tk'){
   if(!tr){p.innerHTML='<p class="sub">Diese IGC-Datei enthält keine deklarierte Aufgabe (C-Datensätze). Condor schreibt die Aufgabe normalerweise mit hinein.</p>';return}
   p.innerHTML=`<p>${tr.done?'<span class="pill ok">Aufgabe geschafft</span>':'<span class="pill no">Aufgabe nicht vollständig</span>'}</p>`+kv([['Aufgabenlänge',nf(tr.dist,1)+' km'],['Abflug',tr.start!=null?hms(F.t[tr.start]):'–'],['Ankunft',tr.finish!=null?hms(F.t[tr.finish]):'–'],['Aufgabenzeit',tr.time?dur(tr.time):'–'],['Aufgabengeschwindigkeit',tr.speed?nf(tr.speed,1)+' km/h':'–']])
@@ -549,7 +565,7 @@ const series=()=>mode==='alt'?F.al:mode==='vario'?F.va:F.sp;
 function xr(){return[F.t[0],F.t[F.n-1]]}
 const X=tt=>{const[a,b]=xr();return PL+(tt-a)/(b-a)*(CW-PL-PR)};
 const T=px=>{const[a,b]=xr();return a+(px-PL)/(CW-PL-PR)*(b-a)};
-function yr(){const s=series();let a=1e9,b=-1e9;for(let i=0;i<F.n;i++){a=Math.min(a,s[i]);b=Math.max(b,s[i])}if(mode==='alt'){a=Math.max(0,Math.floor(a/250)*250);b=Math.ceil(b/250)*250+50}else if(mode==='vario'){const m=Math.min(8,Math.max(Math.abs(a),Math.abs(b)));a=-Math.ceil(m);b=Math.ceil(m)}else{a=0;b=Math.ceil(b/20)*20}return[a,b]}
+function yr(){const s=series();let a=1e9,b=-1e9;for(let i=0;i<F.n;i++){a=Math.min(a,s[i]);b=Math.max(b,s[i])}if(mode==='alt'){const[xa,xb]=xr();for(const c of cmp.values())for(let i=0;i<c.n;i+=3)if(c.t[i]>=xa&&c.t[i]<=xb){a=Math.min(a,c.al[i]);b=Math.max(b,c.al[i])}}if(mode==='alt'){a=Math.max(0,Math.floor(a/250)*250);b=Math.ceil(b/250)*250+50}else if(mode==='vario'){const m=Math.min(8,Math.max(Math.abs(a),Math.abs(b)));a=-Math.ceil(m);b=Math.ceil(m)}else{a=0;b=Math.ceil(b/20)*20}return[a,b]}
 let YR=[0,1];const Y=v=>PT+(1-(v-YR[0])/(YR[1]-YR[0]))*(CH-PT-PB);
 function nice(span,px){const raw=span/Math.max(1,px/50),p=10**Math.floor(Math.log10(raw)),m=raw/p;return(m<1.5?1:m<3.5?2:m<7.5?5:10)*p}
 function drawChart(){
@@ -567,7 +583,9 @@ function drawChart(){
  if(mode==='alt'){ctx.save();ctx.lineTo(X(F.t[F.n-1]),Y(YR[0]));ctx.lineTo(X(F.t[0]),Y(YR[0]));ctx.closePath();const g=ctx.createLinearGradient(0,PT,0,CH-PB);g.addColorStop(0,'rgba(11,125,218,.35)');g.addColorStop(1,'rgba(11,125,218,.03)');ctx.fillStyle=g;ctx.fill();ctx.restore();ctx.beginPath();for(let i=0;i<F.n;i+=step){const x=X(F.t[i]),y=Y(s[i]);i?ctx.lineTo(x,y):ctx.moveTo(x,y)}}
  ctx.strokeStyle='#0b7dda';ctx.lineWidth=1.6;ctx.stroke();
  if(mode==='vario'){ctx.strokeStyle=txt;ctx.globalAlpha=.5;ctx.beginPath();ctx.moveTo(PL,Y(0));ctx.lineTo(CW-PR,Y(0));ctx.stroke();ctx.globalAlpha=1}
- const cx=X(F.t[cursorI]);ctx.strokeStyle=txt;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx,PT);ctx.lineTo(cx,CH-PB);ctx.stroke();
+ const cx=X(F.t[cursorI]);
+ if(mode==='alt'){const[xa,xb]=xr();for(const c of cmp.values()){ctx.beginPath();let on=false;const k=Math.max(1,Math.floor(c.n/(CW*2)));for(let i=0;i<c.n;i+=k){const tt=c.t[i];if(tt<xa||tt>xb){on=false;continue}const x=X(tt),y=Y(c.al[i]);on?ctx.lineTo(x,y):ctx.moveTo(x,y);on=true}ctx.strokeStyle=c.color;ctx.lineWidth=1.6;ctx.stroke();const j=cIdx(c,F.t[cursorI]);if(j>=0){ctx.fillStyle=c.color;ctx.beginPath();ctx.arc(cx,Y(c.al[j]),3.5,0,7);ctx.fill()}}}
+ ctx.strokeStyle=txt;ctx.lineWidth=1.5;ctx.beginPath();ctx.moveTo(cx,PT);ctx.lineTo(cx,CH-PB);ctx.stroke();
  ctx.fillStyle='#0b7dda';ctx.beginPath();ctx.arc(cx,Y(s[cursorI]),4.5,0,7);ctx.fill();ctx.strokeStyle='#fff';ctx.lineWidth=1.5;ctx.stroke();
  if(hoverI!=null){const hx=X(F.t[hoverI]);ctx.strokeStyle=ink;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(hx,PT);ctx.lineTo(hx,CH-PB);ctx.stroke();ctx.setLineDash([])}
  ctx.fillStyle=ink;ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(mode==='alt'?'m':mode==='vario'?'m/s':'km/h',4,PT)
@@ -577,6 +595,7 @@ function setCursor(i){
  if(!F)return;cursorI=Math.max(0,Math.min(F.n-1,i));
  $('#clock').textContent=`${hms(F.t[cursorI])} · ${nf(F.al[cursorI])} m · ${nf(F.va[cursorI],1)} m/s · ${nf(F.sp[cursorI])} km/h`;
  if(layers.cur){const ll=[F.la[cursorI],F.lo[cursorI]];layers.cur.setLatLng(ll);const j=Math.min(F.n-1,cursorI+1),k=Math.max(0,cursorI-1),h=Math.atan2(F.x[j]-F.x[k],F.y[j]-F.y[k])*180/Math.PI;const el=layers.cur.getElement()?.firstChild;if(el)el.style.setProperty('--r',h+'deg');if($('#lFollow').checked&&!map.getBounds().pad(-.2).contains(ll))map.panTo(ll,{animate:false})}
+ for(const c of cmp.values()){if(!c.mk)continue;const j=cIdx(c,F.t[cursorI]);if(j>=0){c.mk.setLatLng([c.la[j],c.lo[j]]);c.mk.setStyle({opacity:1,fillOpacity:1})}else c.mk.setStyle({opacity:0,fillOpacity:0})}
  drawChart();
 }
 function selectRange(a,b){if(b<a)[a,b]=[b,a];if(b-a<2){sel=null;$('#selbox').hidden=true;$('#clrSel').hidden=true;drawChart();return}
@@ -589,7 +608,7 @@ function clearSel(){sel=null;$('#selbox').hidden=true;$('#clrSel').hidden=true;i
 let drag=null;
 cv.addEventListener('pointerdown',e=>{if(!F)return;cv.setPointerCapture(e.pointerId);drag={x:e.offsetX,i:idxAt(T(e.offsetX))}});
 cv.addEventListener('pointermove',e=>{if(!F)return;const i=idxAt(T(e.offsetX));hoverI=i;
- const tp=$('#tip');tp.hidden=false;tp.innerHTML=`<b>${hms(F.t[i])}</b><br>Höhe ${nf(F.al[i])} m<br>Vario ${nf(F.va[i],1)} m/s<br>Geschw. ${nf(F.sp[i])} km/h`;
+ const tp=$('#tip');tp.hidden=false;tp.innerHTML=`<b>${hms(F.t[i])}</b><br>Höhe ${nf(F.al[i])} m<br>Vario ${nf(F.va[i],1)} m/s<br>Geschw. ${nf(F.sp[i])} km/h`+[...cmp.values()].map(c=>{const j=cIdx(c,F.t[i]);return j<0?'':`<br><span style="color:${c.color}">●</span> ${esc(c.name)}: ${nf(c.al[j])} m`}).join('');
  const fx=$('#fig').clientWidth;tp.style.left=Math.min(e.offsetX+12,fx-tp.offsetWidth-4)+'px';tp.style.top='8px';
  if(drag&&Math.abs(e.offsetX-drag.x)>4){sel=[Math.min(drag.i,i),Math.max(drag.i,i)]}
  if(layers.hov)layers.hov.setLatLng([F.la[i],F.lo[i]]);else if(map)layers.hov=L.circleMarker([F.la[i],F.lo[i]],{radius:6,color:'#111827',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(map);
@@ -611,7 +630,46 @@ $('#side').addEventListener('click',async e=>{
  if(e.target.id==='saveRad'){const v=+$('#rad').value;if(!(v>0))return;cur.radius=v;F.taskRes=taskEval(F,v);try{await persist()}catch(err){toast('Fehler: '+err.message)}renderPane();drawOverlays()}
  if(e.target.id==='del'){if(e.target.dataset.c){try{cur.cloud?await cloud.del(cur.id):await dbDel(cur.id);toast('Flug gelöscht');location.hash='flights'}catch(err){toast('Fehler: '+err.message)}}else{e.target.dataset.c=1;e.target.textContent='Wirklich löschen?';e.target.classList.add('pri')}}
 });
-$('#side').addEventListener('change',async e=>{if(e.target.id!=='visSel')return;try{await cloud.update(cur.id,{visibility:e.target.value});cur.visibility=e.target.value;toast('Sichtbarkeit: '+VIS[cur.visibility])}catch(err){toast('Fehler: '+err.message)}});
+$('#side').addEventListener('change',async e=>{if(e.target.dataset.cmp){toggleCmp(e.target);return}if(e.target.id!=='visSel')return;try{await cloud.update(cur.id,{visibility:e.target.value});cur.visibility=e.target.value;toast('Sichtbarkeit: '+VIS[cur.visibility])}catch(err){toast('Fehler: '+err.message)}});
+/* Zeitgleiche Flüge */
+const CMPC=['#d6336c','#7048e8','#e8590c','#0ca678','#b08900'];
+let matches=null,matchErr=null;const cmp=new Map();
+const hashOf=x=>x.cloud?x.id.split('_').slice(1).join('_'):x.id;
+async function findMatches(o){
+ if(!o.date||o.t_start==null)return[];
+ const L=[],errs=[];
+ if(fb){const qs=[FL().where('visibility','==','public').where('flight_date','==',o.date).limit(60).get()];
+  if(me){qs.push(FL().where('user_id','==',me.id).where('flight_date','==',o.date).limit(60).get());
+   const fr=(relCache||await rels().catch(()=>null))?.friends||[];
+   fr.slice(0,30).forEach(p=>qs.push(FL().where('user_id','==',p.id).where('visibility','==','friends').where('flight_date','==',o.date).limit(20).get()))}
+  (await Promise.allSettled(qs)).forEach(r=>r.status==='fulfilled'?L.push(...listOf(r.value)):errs.push(r.reason))}
+ if(!o.cloud)L.push(...(await dbAll()).filter(x=>x.date===o.date));
+ const seen=new Set([o.id]),h=hashOf(o);
+ const res=L.filter(x=>{if(seen.has(x.id)||x.t_start==null||hashOf(x)===h)return false;seen.add(x.id);
+  const ov=Math.min(o.t_end,x.t_end)-Math.max(o.t_start,x.t_start);if(ov<300)return false;
+  if(x.lat_c!=null&&o.lat_c!=null&&hav(o.lat_c,o.lon_c,x.lat_c,x.lon_c)>200)return false;x.overlap=ov;return true})
+  .sort((a,b)=>b.overlap-a.overlap).slice(0,15);
+ if(errs.length&&!res.length)throw errs[0];
+ return res;
+}
+function markMtTab(){const t=document.querySelector('.tab[data-t=mt]');if(t)t.textContent='Zeitgleich'+(matches?.length?` (${matches.length})`:'')}
+const cIdx=(c,tt)=>{if(tt<c.t[0]||tt>c.t[c.n-1])return -1;let a=0,b=c.n-1;while(b-a>1){const m=(a+b)>>1;c.t[m]<tt?a=m:b=m}return a};
+function clearCmp(){for(const c of cmp.values())if(map&&c.line){map.removeLayer(c.line);map.removeLayer(c.mk)}cmp.clear()}
+async function toggleCmp(box){
+ const id=box.dataset.cmp,oid=cur.id;
+ if(!box.checked){const c=cmp.get(id);if(c?.line&&map){map.removeLayer(c.line);map.removeLayer(c.mk)}cmp.delete(id);renderPane();drawChart();return}
+ if(cmp.size>=CMPC.length){box.checked=false;return toast('Höchstens 5 Flüge gleichzeitig einblenden')}
+ const m=matches?.find(x=>x.id===id);if(!m)return;box.disabled=true;
+ try{const o2=m.cloud?await cloud.get(id):await dbGet(id);if(!o2?.igc)throw new Error('Flug nicht lesbar');if(cur.id!==oid)return;
+  const p=parseIGC(o2.igc),n=p.fx.length,useG=p.fx.some(f=>f[4]>0);
+  const c={id,name:ownerName(m),color:CMPC.find(x=>![...cmp.values()].some(v=>v.color===x)),n,t:new Float64Array(n),la:new Float64Array(n),lo:new Float64Array(n),al:new Float64Array(n)};
+  p.fx.forEach((f,i)=>{c.t[i]=f[0];c.la[i]=f[1];c.lo[i]=f[2];c.al[i]=useG?f[4]:f[3]});
+  if(map){const ll=[],st=Math.max(1,Math.floor(n/3000));for(let i=0;i<n;i+=st)ll.push([c.la[i],c.lo[i]]);
+   c.line=L.polyline(ll,{color:c.color,weight:2.5,opacity:.9,interactive:false}).addTo(map);
+   c.mk=L.circleMarker(ll[0],{radius:7,color:'#fff',weight:2,fillColor:c.color,fillOpacity:1}).bindTooltip(esc(c.name)).addTo(map)}
+  cmp.set(id,c);renderPane();setCursor(cursorI);
+ }catch(e){box.checked=false;toast('Fehler: '+trErr(e))}finally{box.disabled=false}
+}
 async function persist(){if(!cur.own)return false;Object.assign(cur,meta(F,cur));if(cur.cloud)await cloud.update(cur.id,toRow(cur));else await dbPut(cur);return true}
 document.addEventListener('keydown',e=>{if($('#vFlight').hidden||/INPUT|SELECT/.test(e.target.tagName))return;if(e.key==='ArrowRight')setCursor(cursorI+(e.shiftKey?60:5));if(e.key==='ArrowLeft')setCursor(cursorI-(e.shiftKey?60:5));if(e.key===' '){e.preventDefault();$('#play').click()}});
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawChart);
@@ -651,8 +709,8 @@ let me=null,relCache=null,registering=false;
 const FID=/^[A-Za-z0-9_-]{6,128}$/;
 const VIS={public:'Öffentlich',friends:'Nur Gefährten',private:'Privat'};
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,date:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
-const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||'',duration_s:Math.round(o.dur||0),km:o.km??0,score_type:o.type||'',points:o.points??0,speed:o.speed??null,glider_index:o.index??100,radius:o.radius??null,task_speed:o.task??null,thumb:o.thumb||''});
+const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,date:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',t_start:r.t_start??null,t_end:r.t_end??null,lat_c:r.lat_c??null,lon_c:r.lon_c??null,added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
+const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||'',duration_s:Math.round(o.dur||0),km:o.km??0,score_type:o.type||'',points:o.points??0,speed:o.speed??null,glider_index:o.index??100,radius:o.radius??null,task_speed:o.task??null,thumb:o.thumb||'',t_start:o.t_start??null,t_end:o.t_end??null,lat_c:o.lat_c??null,lon_c:o.lon_c??null});
 const isDup=e=>/duplicate|already-exists/i.test(e.message||e.code||'');
 async function gzip(txt){if(!window.CompressionStream)return{u8:new TextEncoder().encode(txt),gz:false};return{u8:new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()),gz:true}}
 async function gunzip(u8,gz){if(!gz)return new TextDecoder().decode(u8);return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
