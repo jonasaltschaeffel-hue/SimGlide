@@ -537,6 +537,13 @@ async function renderList(){
  L.sort((a,b)=>{const A=key(a),B=key(b);return A<B?1:A>B?-1:0});
  cardsInto(el,L,all.length?'Keine Flüge passen zur Suche.':'Noch keine Flüge. Lade eine IGC-Datei aus Condor hoch.');
 }
+const tileBusy=new Set(),tileCache=new Map();
+async function fixTiles(L){for(const o of L){const cached=tileCache.get(o.id);if(cached){Object.assign(o,cached);const c=document.querySelector(`.card[data-id="${CSS.escape(o.id)}"]`);if(c)c.outerHTML=cardHTML(o);continue}if(tileBusy.has(o.id))continue;tileBusy.add(o.id);
+ try{const full=o.cloud?await cloud.get(o.id):await dbGet(o.id);if(!full?.igc)continue;const fx=parseIGC(full.igc).fx,n=fx.length;if(n<2)continue;
+  const th=thumbGeo({la:fx.map(f=>f[1]),lo:fx.map(f=>f[2]),to:0,ld:n-1});o.thumb=th.d;o.tile=th.tile;tileCache.set(o.id,{thumb:th.d,tile:th.tile});
+  if(!o.cloud)await dbPut({...full,thumb:th.d,tile:th.tile});else if(me&&o.user_id===me.id)await FL().doc(o.id).update({thumb:th.d,tile:th.tile});
+  const c=document.querySelector(`.card[data-id="${CSS.escape(o.id)}"]`);if(c)c.outerHTML=cardHTML(o);
+ }catch(e){}}}
 
 /* ---------- Statistik ---------- */
 let rk={per:'year',mode:'pil'};
@@ -866,7 +873,7 @@ function cardHTML(o){const nm=ownerName(o),st=(o.thumb||'').match(/^M([\d.]+) ([
   <div class="pills"><span class="pill">${esc(fdate(o.date))}</span>${o.cloud&&o.visibility!=='public'?`<span class="pill">${esc(VIS[o.visibility])}</span>`:''}</div></div>
   <div class="cb"><div class="who">${av(nm)}<div><b>${esc(nm)}</b><small>${esc(o.glider)}${o.cid?' · '+esc(o.cid):''}</small></div></div>
   <div class="kp"><div><b>${nf(o.points,1)}</b>Punkte</div><div><b>${nf(o.km,1)}</b>km ${esc(o.type)}</div><div><b>${nf(o.speed,1)}</b>km/h</div></div></div></button>`}
-const cardsInto=(el,L,empty)=>{el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`};
+const cardsInto=(el,L,empty)=>{el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`;fixTiles(L.filter(o=>!o.tile))};
 
 async function loadMe(user){
  if(!user){me=null;return}const fbn=(user.email||'pilot').split('@')[0];let p=null;
