@@ -65,7 +65,7 @@ main{min-height:calc(100% - 64px)}
 /* Szene */
 .hero{position:relative;overflow:hidden;isolation:isolate;padding:clamp(36px,6vw,72px) max(3vw,16px) clamp(96px,11vw,140px)}
 .hero{color:#fff;background:linear-gradient(180deg,#22406c 0,#4a6690 60%,#5d6a82 100%)}
-.heroimg{position:absolute;top:0;right:0;height:100%;width:auto;max-width:none;z-index:-2;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 32%);mask-image:linear-gradient(90deg,transparent 0,#000 32%)}
+.heroimg{position:absolute;top:0;right:0;height:min(100%,330px);width:auto;max-width:none;z-index:-2;-webkit-mask-image:linear-gradient(90deg,transparent 0,#000 32%),linear-gradient(180deg,#000 72%,transparent);-webkit-mask-composite:source-in;mask-image:linear-gradient(90deg,transparent 0,#000 32%),linear-gradient(180deg,#000 72%,transparent);mask-composite:intersect}
 .hero::before{content:"";position:absolute;inset:0;z-index:-1;background:linear-gradient(90deg,rgba(16,28,48,.72) 0,rgba(16,28,48,.4) 40%,rgba(16,28,48,0) 66%)}
 .hero::after{content:"";position:absolute;left:0;right:0;bottom:0;height:42%;z-index:-1;background:linear-gradient(180deg,transparent,var(--bg))}
 .hero h1{color:#fff;text-shadow:0 2px 18px rgba(0,0,0,.35)}
