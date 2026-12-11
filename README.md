@@ -13,7 +13,7 @@ Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung
 - **Barogramm**: Höhe, Vario oder Geschwindigkeit; Fadenkreuz mit Werten; Klick setzt den Segler auf die Karte; Ziehen markiert einen Abschnitt und zeigt dessen Werte (Dauer, Höhendifferenz, Ø Vario, Strecke, Geschwindigkeit, Gleitzahl).
 - **Wiedergabe** mit 10- bis 300-facher Geschwindigkeit (Leertaste: Start/Pause, Pfeiltasten: springen).
 - **Analyse**: Flugzeit, Max-Höhe, Kreisanteil, Ø Steigen, Steigwert-Verteilung, Thermikliste, Gleitflüge mit Gleitzahl, Kreisrichtung.
-- **Wertung** (eigene, angelehnt an Online-Wettbewerbe): Freie Strecke (bis 5 Schenkel), flaches Dreieck (×1,2) und FAI-Dreieck (×1,3), geteilt durch den Flugzeugindex nach der [DAeC-Indexliste Wettbewerbe 2026](https://www.daec.de/media/files/Dateien/Sportarten/Segelflug/Downloads/DAeC_Indexliste_Wettbewerbe_2026.pdf), Tabelle „Klassenübergreifend“ (pro Flug anpassbar). Ältere Flüge mit automatisch vergebenem Index werden beim Laden umgestellt.
+- **Wertung** (eigene, angelehnt an Online-Wettbewerbe): Freie Strecke (bis 5 Schenkel), flaches Dreieck (×1,2) und FAI-Dreieck (×1,3), geteilt durch den Flugzeugindex nach der [DAeC-Indexliste Wettbewerbe 2026](https://www.daec.de/media/files/Dateien/Sportarten/Segelflug/Downloads/DAeC_Indexliste_Wettbewerbe_2026.pdf), Tabelle „Klassenübergreifend“. Nur ein Admin kann den Index eines Flugs festlegen. Ältere Flüge mit automatisch vergebenem Index werden beim Laden umgestellt.
 - **Aufgabe**: Die in der IGC-Datei deklarierte Condor-Aufgabe (C-Datensätze) wird angezeigt und vereinfacht mit Zylindern geprüft (Abflug, Wendepunkte, Ankunft, Aufgabengeschwindigkeit).
 - **Flugdatum**: standardmäßig der Tag des Hochladens, bei eigenen Flügen in der Übersicht änderbar.
 - **Rangliste**: Piloten-Wertung (Summe der 6 besten Flüge) und beste Einzelflüge, indexkorrigiert; Zeitraum Saison, Monat oder gesamt.
@@ -55,7 +55,7 @@ Damit der Link in der E-Mail direkt in SimGlide ein neues Passwort setzt: Fireba
 
 ### Admin
 Konten, deren Firebase-UID in `firestore.rules` in der Funktion `isAdmin()` steht, dürfen alle Flüge sehen und löschen. Ihre UID muss zusätzlich in `index.html` bei `ADMINS` stehen, damit die App die Knöpfe zeigt. Man findet die UID in der Firebase-Konsole unter Authentication → Users.
-- Auf jeder Flugseite gibt es dann „Flug löschen (Admin)“.
+- Auf jeder Flugseite gibt es dann „Flug löschen (Admin)“ und im Reiter Wertung „Index festlegen (Admin)“.
 - Auf jedem Pilotenprofil gibt es „Pilot und alle Daten löschen“. Das entfernt alle Flüge (auch private), das Profil, den Benutzernamen, Freundschaften und Anfragen. Das Anmeldekonto selbst löscht man in der Firebase-Konsole unter Authentication.
 
 Nach jeder Änderung an `firestore.rules` die Datei in der Firebase-Konsole unter Firestore Database → Regeln komplett einfügen und „Veröffentlichen“.

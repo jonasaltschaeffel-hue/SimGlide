@@ -73,12 +73,19 @@ service cloud.firestore {
       allow create: if signedIn()
         && request.resource.data.user_id == me()
         && validVis(request.resource.data.visibility)
-        && fid == me() + '_' + request.resource.data.hash;
+        && fid == me() + '_' + request.resource.data.hash
+        && request.resource.data.get('index_admin', false) == false;
       allow update: if signedIn()
         && resource.data.user_id == me()
         && request.resource.data.user_id == me()
         && request.resource.data.hash == resource.data.hash
-        && validVis(request.resource.data.visibility);
+        && validVis(request.resource.data.visibility)
+        // Index: nur ein Admin darf ihn festlegen; einen festgelegten Index darf der Besitzer nicht ändern
+        && request.resource.data.get('index_admin', false) == resource.data.get('index_admin', false)
+        && (resource.data.get('index_admin', false) == false || request.resource.data.glider_index == resource.data.glider_index);
+      // Admin: Index festlegen (nur Index, Punkte und Kennzeichen)
+      allow update: if isAdmin()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['glider_index', 'points', 'index_admin']);
       allow delete: if signedIn() && resource.data.user_id == me() || isAdmin();
 
       match /chunks/{n} {
