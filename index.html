@@ -123,6 +123,8 @@ main{min-height:calc(100% - 64px)}
 .empty{background:var(--panel);border:1px dashed var(--line);border-radius:var(--r);padding:44px 24px;text-align:center;color:var(--mute);grid-column:1/-1}
 .empty::before{content:"";display:block;width:84px;height:40px;margin:0 auto 12px;background:var(--topo);-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 40'%3E%3Cpath d='M2 20c14 .6 26 1.8 35 3.6L42 12l4.6 11.7c9.4-2 21-3.8 35.4-4.7-8.6 2.8-19 5.6-28.9 7.7l2.3 9.4 6.8 1.7v2.2l-11.8-1.7-11.7 1.7v-2.2l6.8-1.7 2.3-9.4C33 24.6 17 22.6 2 20z'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 84 40'%3E%3Cpath d='M2 20c14 .6 26 1.8 35 3.6L42 12l4.6 11.7c9.4-2 21-3.8 35.4-4.7-8.6 2.8-19 5.6-28.9 7.7l2.3 9.4 6.8 1.7v2.2l-11.8-1.7-11.7 1.7v-2.2l6.8-1.7 2.3-9.4C33 24.6 17 22.6 2 20z'/%3E%3C/svg%3E") center/contain no-repeat}
 /* Boxen, Tabellen */
+.sites{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 2px;font-size:13px}.sites span{display:flex;flex-direction:column}.sites i{font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
+.csite{font-size:12px;color:var(--mute);margin:-2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;margin-bottom:18px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:22px 0}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
@@ -381,7 +383,7 @@ const reIndex=o=>{if(!o||!o.glider||o.idxAdm)return o;const old=o.index??100,v=g
 
 /* ---------- IGC einlesen ---------- */
 function parseIGC(txt){
- const h={},fx=[],task=[];let prev=-1,day=0;
+ const h={},fx=[],task=[],cAll=[],apt={},tpn={};let prev=-1,day=0;
  for(const raw of txt.split(/\r?\n/)){
   const l=raw.trim();if(!l)continue;const c=l[0];let m;
   if(c==='H'){
@@ -403,14 +405,26 @@ function parseIGC(txt){
    fx.push([t,lat,lon,pa,ga]);prev=t;
   }else if(c==='C'&&(m=l.match(/^C(\d{2})(\d{5})([NS])(\d{3})(\d{5})([EW])(.*)$/))){
    const lat=(+m[1]+ +m[2]/60000)*(m[3]==='S'?-1:1),lon=(+m[4]+ +m[5]/60000)*(m[6]==='W'?-1:1);
-   if(lat||lon)task.push({lat,lon,name:m[7].trim()||`WP ${task.length+1}`});
+   if(lat||lon){task.push({lat,lon,name:m[7].trim()||`WP ${task.length+1}`});cAll.push({lat,lon,name:m[7].trim()})}
+  }else if(c==='L'){
+   if(m=l.match(/^LCONFPLLandscape=(.+)$/))h.scape=m[1].trim();
+   else if(m=l.match(/^LCONFPLTPAirport(\d+)=1/))apt[m[1]]=1;
+   else if(m=l.match(/^LCONFPLTPName(\d+)=(.*)$/))tpn[m[1]]=m[2].trim();
   }
  }
  let tk=task.length>=4?task.slice(1,-1):task;
  tk=tk.filter((p,i)=>!i||hav(p.lat,p.lon,tk[i-1].lat,tk[i-1].lon)>0.05);
- return{h,fx,task:tk.length>=2?tk:[]};
+ // Flugplätze: in Condor die Wendepunkte mit Airport=1, sonst (IGC-Norm) erster und letzter C-Punkt
+ const sites=Object.keys(apt).length?cAll.filter((p,i)=>apt[i]&&p.name):cAll.filter((p,i)=>(i===0||i===cAll.length-1)&&p.name&&!/^(start|ziel|finish|takeoff|landing|wp ?\d*)$/i.test(p.name));
+ return{h,fx,task:tk.length>=2?tk:[],sites};
 }
 
+/* Start-/Landeplatz: Name, wenn ein Flugplatz der Datei näher als 3 km ist, sonst Entfernung und Richtung */
+function siteName(la,lo,S){let b=null,bd=1e9;for(const s of S){const d=hav(la,lo,s.lat,s.lon);if(d<bd){bd=d;b=s}}
+ if(b&&bd<3)return b.name;
+ if(b&&bd<150){const y=Math.sin((b.lon-lo)*Math.PI/180)*Math.cos(b.lat*Math.PI/180),x=Math.cos(la*Math.PI/180)*Math.sin(b.lat*Math.PI/180)-Math.sin(la*Math.PI/180)*Math.cos(b.lat*Math.PI/180)*Math.cos((b.lon-lo)*Math.PI/180);
+  const br=(Math.atan2(y,x)*180/Math.PI+540)%360,dir=['S','SW','W','NW','N','NO','O','SO'][Math.round(br/45)%8];return`Außenlandung ${nf(bd,0)} km ${dir} ${b.name}`}
+ return`${nf(Math.abs(la),3)}° ${la<0?'S':'N'}, ${nf(Math.abs(lo),3)}° ${lo<0?'W':'O'}`}
 /* ---------- Analyse ---------- */
 function analyze(p,opt={}){
  const n=p.fx.length;if(n<20)throw new Error('zu wenige gültige Positionen');
@@ -443,6 +457,8 @@ function analyze(p,opt={}){
  const left=th.filter(z=>z.dir==='L').reduce((a,b)=>a+b.dur,0);
  const F={h:p.h,task:p.task,n,t,la,lo,al,x,y,cd,va,sp,st,to,ld,th,gl,
   stats:{dur:D,maxAlt:mx,minAlt:mn,start:t[to],end:t[ld],track:cd[ld]-cd[to],circ:D?tDur/D:0,climb:tDur?tGain/tDur:null,gain:tGain,ld:gLoss>0?gDist*1000/gLoss:null,gSpeed:gDur?gDist/gDur*3600:null,left:tDur?left/tDur:0,maxV:mxv,maxS:mxs,nTh:th.length,tDur}};
+ const air=sp[n-1]>40&&va.slice(-10).some(v=>Math.abs(v)>0.3);
+ F.sites={start:siteName(la[to],lo[to],p.sites||[]),land:air?'in der Luft beendet':siteName(la[ld],lo[ld],p.sites||[])};
  F.free=optFree(F);F.tri=optTri(F);
  F.index=opt.index||guessIndex(p.h.glider);
  score(F);F.taskRes=taskEval(F,opt.radius||3);
@@ -527,7 +543,7 @@ const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h
 
 function geoOf(F){let a=90,b=-90,c=180,d=-180;for(let i=F.to;i<=F.ld;i+=5){a=Math.min(a,F.la[i]);b=Math.max(b,F.la[i]);c=Math.min(c,F.lo[i]);d=Math.max(d,F.lo[i])}return{t_start:Math.round(F.stats.start),t_end:Math.round(F.stats.end),lat_c:+((a+b)/2).toFixed(4),lon_c:+((c+d)/2).toFixed(4)}}
 const dOf=o=>o.dman&&/^\d{4}-\d\d-\d\d$/.test(o.date||'')?o.date:upDate(o.added);
-function meta(F,o){const b=F.best,th=thumbGeo(F);return{...o,...geoOf(F),pilot:o.pilot??F.h.pilot??'Unbekannt',glider:F.h.glider||'Unbekannt',reg:F.h.reg||'',cid:F.h.cid||'',date:dOf(o),dur:F.stats.dur,km:b.km,type:b.type,points:b.points,speed:b.speed,index:F.index,thumb:th.d,tile:th.tile,task:F.taskRes?.done?F.taskRes.speed:null}}
+function meta(F,o){const b=F.best,th=thumbGeo(F);return{...o,...geoOf(F),pilot:o.pilot??F.h.pilot??'Unbekannt',glider:F.h.glider||'Unbekannt',reg:F.h.reg||'',cid:F.h.cid||'',site_s:F.sites?.start||'',site_l:F.sites?.land||'',scape:F.h.scape||'',date:dOf(o),dur:F.stats.dur,km:b.km,type:b.type,points:b.points,speed:b.speed,index:F.index,thumb:th.d,tile:th.tile,task:F.taskRes?.done?F.taskRes.speed:null}}
 async function addFiles(files){
  let ok=0,last=null,dup=0;const vis=$('#vis').value;
  for(const f of files){
@@ -559,12 +575,14 @@ const tileBusy=new Set(),tileCache=new Map((()=>{try{return Object.entries(JSON.
 const saveTiles=()=>{try{localStorage.setItem('sg_tiles',JSON.stringify(Object.fromEntries([...tileCache].slice(-150))))}catch(e){}};
 const swapCard=o=>{const c=document.querySelector(`.card[data-id="${CSS.escape(o.id)}"]`);if(c)c.outerHTML=cardHTML(o)};
 async function fixOne(o){if(tileBusy.has(o.id))return;tileBusy.add(o.id);
- try{const full=o.cloud?await cloud.get(o.id):await dbGet(o.id);if(!full?.igc)return;const fx=parseIGC(full.igc).fx,n=fx.length;if(n<2)return;
+ try{const full=o.cloud?await cloud.get(o.id):await dbGet(o.id);if(!full?.igc)return;const P=parseIGC(full.igc),fx=P.fx,n=fx.length;if(n<2)return;
   const th=thumbGeo({la:fx.map(f=>f[1]),lo:fx.map(f=>f[2]),to:0,ld:n-1});o.thumb=th.d;o.tile=th.tile;
-  if(!o.cloud)await dbPut({...full,thumb:th.d,tile:th.tile});else if(me&&o.user_id===me.id)await FL().doc(o.id).update({thumb:th.d,tile:th.tile});else{tileCache.set(o.id,{thumb:th.d,tile:th.tile});saveTiles()}
+  const a=fx[n-1],b=fx[Math.max(0,n-6)],air=a[0]>b[0]&&hav(a[1],a[2],b[1],b[2])/(a[0]-b[0])*3600>40;
+  o.site_s=siteName(fx[0][1],fx[0][2],P.sites);o.site_l=air?'in der Luft beendet':siteName(a[1],a[2],P.sites);o.scape=P.h.scape||'';const up={thumb:th.d,tile:th.tile,site_s:o.site_s,site_l:o.site_l,scape:o.scape};
+  if(!o.cloud)await dbPut({...full,...up});else if(me&&o.user_id===me.id)await FL().doc(o.id).update({thumb:th.d,tile:th.tile,site_start:o.site_s,site_land:o.site_l,landscape:o.scape});else{tileCache.set(o.id,up);saveTiles()}
   swapCard(o);
  }catch(e){}finally{tileBusy.delete(o.id)}}
-async function fixTiles(L){const todo=[];for(const o of L){const c=tileCache.get(o.id);if(c){Object.assign(o,c);swapCard(o)}else todo.push(o)}
+async function fixTiles(L){const todo=[];for(const o of L){const c=tileCache.get(o.id);if(c){Object.assign(o,c);swapCard(o)}if(!c||!c.site_s)todo.push(o)}
  const run=async()=>{while(todo.length)await fixOne(todo.shift())};await Promise.all([run(),run(),run(),run()])}
 
 /* ---------- Statistik ---------- */
@@ -662,7 +680,7 @@ async function openFlight(id){
  const hadGeo=o.t_start!=null&&o.lat_c!=null;Object.assign(o,geoOf(F));const dd=dOf(o),dateFix=o.date!==dd||(o.cloud&&o.fdRaw!==dd);o.date=dd;
  cursorI=F.to;renderSide();initMap();
  {const oid=o.id;findMatches(o).then(m=>{if(cur?.id!==oid)return;matches=m;markMtTab();if(tabNow==='mt')renderPane()}).catch(e=>{if(cur?.id!==oid)return;matches=[];matchErr=e;markMtTab();if(tabNow==='mt')renderPane()})}
- if(o.own&&(!hadGeo||dateFix||!o.tile))persist().catch(()=>{});
+ if(o.own&&(!hadGeo||dateFix||!o.tile||o.site_s!==F.sites.start||o.site_l!==F.sites.land))persist().catch(()=>{});
  if(map){map.invalidateSize();drawTrack();drawOverlays();if(layers.cur)map.removeLayer(layers.cur);layers.cur=L.marker([F.la[cursorI],F.lo[cursorI]],{icon:glider(),interactive:false,zIndexOffset:1000}).addTo(map);map.fitBounds(layers.track.getBounds(),{padding:[30,30]})}
  else{$('#mapNote').textContent='Kartenbibliothek nicht geladen';$('#mapNote').hidden=false}
  $('#selbox').hidden=true;$('#clrSel').hidden=true;
@@ -672,7 +690,7 @@ let tabNow='ov';
 function renderSide(){
  const s=F.stats,b=F.best,o=cur,tr=F.taskRes;
  $('#side').innerHTML=`<div class="fh"><a class="back" href="#${o.own?'flights':'feed'}">← ${o.own?(me?'Meine Flüge':'Flugbuch'):'Entdecken'}</a>
- <div class="who">${av(F.h.pilot)}<div><b>${esc(F.h.pilot||'Unbekannt')}</b><small>${esc(F.h.glider||'Unbekannt')}${F.h.reg?' · '+esc(F.h.reg):''}${F.h.cid?' · '+esc(F.h.cid):''}<br>${esc(fdate(o.date))} · ${hms(s.start)}–${hms(s.end)}${F.h.site?' · '+esc(F.h.site):''}</small></div></div>
+ <div class="who">${av(F.h.pilot)}<div><b>${esc(F.h.pilot||'Unbekannt')}</b><small>${esc(F.h.glider||'Unbekannt')}${F.h.reg?' · '+esc(F.h.reg):''}${F.h.cid?' · '+esc(F.h.cid):''}<br>${esc(fdate(o.date))} · ${hms(s.start)}–${hms(s.end)}${F.h.site?' · '+esc(F.h.site):''}</small></div></div>${F.sites?`<div class="sites"><span><i>Start</i>${esc(F.sites.start)}</span><span><i>Landung</i>${esc(F.sites.land)}</span>${F.h.scape?`<span><i>Landschaft</i>${esc(F.h.scape)}</span>`:''}</div>`:''}
  ${o.cloud?`<div class="owner">Hochgeladen von <a href="#pilot-${esc(o.user_id)}">${esc(ownerName(o))}</a>${o.own?`<select id="visSel" aria-label="Sichtbarkeit">${Object.entries(VIS).map(([k,l])=>`<option value="${k}"${k===o.visibility?' selected':''}>${l}</option>`).join('')}</select>`:`<span class="pill">${esc(VIS[o.visibility])}</span>`}</div>`:''}</div>
  <div class="dash"><div><b>${nf(b.points,1)}</b><span>Punkte</span></div><div><b>${nf(b.km,1)}</b><span>km ${esc(b.type)}</span></div><div><b>${nf(b.speed,1)}</b><span>km/h</span></div><div class="sm"><span><b>${dur(s.dur)}</b>Flugzeit</span><span><b>${nf(s.maxAlt)} m</b>max.</span><span><b>${nf(s.climb,1)}</b>m/s Ø</span></div></div>
  <div class="tabs" role="tablist">${[['ov','Übersicht'],['th','Thermik'],['gl','Gleiten'],['sc','Wertung'],['tk','Aufgabe'],['mt','Vergleich'+(matches?.length?` (${matches.length})`:'')]].map(([k,l])=>`<button class="tab${k===tabNow?' on':''}" data-t="${k}" role="tab" type="button">${l}</button>`).join('')}</div>
@@ -864,8 +882,8 @@ let me=null,relCache=null,registering=false;
 const FID=/^[A-Za-z0-9_-]{6,128}$/;
 const VIS={public:'Öffentlich',friends:'Nur Freunde',private:'Privat'};
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,idxAdm:!!r.index_admin,glider:r.glider,reg:r.reg,cid:r.cid,dman:!!r.date_manual,date:r.date_manual&&r.flight_date?r.flight_date:r.created_at?.toMillis?upDate(r.created_at.toMillis()):(r.flight_date||''),fdRaw:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',tile:r.tile||null,t_start:r.t_start??null,t_end:r.t_end??null,lat_c:r.lat_c??null,lon_c:r.lon_c??null,added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
-const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||'',date_manual:!!o.dman,duration_s:Math.round(o.dur||0),km:o.km??0,score_type:o.type||'',points:o.points??0,speed:o.speed??null,glider_index:o.index??100,index_admin:!!o.idxAdm,radius:o.radius??null,task_speed:o.task??null,thumb:o.thumb||'',tile:o.tile||null,t_start:o.t_start??null,t_end:o.t_end??null,lat_c:o.lat_c??null,lon_c:o.lon_c??null});
+const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,idxAdm:!!r.index_admin,site_s:r.site_start||'',site_l:r.site_land||'',scape:r.landscape||'',glider:r.glider,reg:r.reg,cid:r.cid,dman:!!r.date_manual,date:r.date_manual&&r.flight_date?r.flight_date:r.created_at?.toMillis?upDate(r.created_at.toMillis()):(r.flight_date||''),fdRaw:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',tile:r.tile||null,t_start:r.t_start??null,t_end:r.t_end??null,lat_c:r.lat_c??null,lon_c:r.lon_c??null,added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
+const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||'',date_manual:!!o.dman,site_start:o.site_s||'',site_land:o.site_l||'',landscape:o.scape||'',duration_s:Math.round(o.dur||0),km:o.km??0,score_type:o.type||'',points:o.points??0,speed:o.speed??null,glider_index:o.index??100,index_admin:!!o.idxAdm,radius:o.radius??null,task_speed:o.task??null,thumb:o.thumb||'',tile:o.tile||null,t_start:o.t_start??null,t_end:o.t_end??null,lat_c:o.lat_c??null,lon_c:o.lon_c??null});
 const isDup=e=>/duplicate|already-exists/i.test(e.message||e.code||'');
 async function gzip(txt){if(!window.CompressionStream)return{u8:new TextEncoder().encode(txt),gz:false};return{u8:new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()),gz:true}}
 async function gunzip(u8,gz){if(!gz)return new TextDecoder().decode(u8);return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
@@ -901,9 +919,9 @@ function cardHTML(o){const nm=ownerName(o),st=(o.thumb||'').match(/^M([\d.]+) ([
  return`<button class="card" type="button" data-id="${esc(o.id)}"><div class="cimg">
   <svg class="thumb" viewBox="0 0 300 164" preserveAspectRatio="xMidYMid meet" overflow="visible" aria-hidden="true"><rect class="bgf" x="-400" y="-200" width="1100" height="564"/><rect class="tp" x="-400" y="-200" width="1100" height="564"/>${tilesSVG(o.tile)}<g${o.tile?'':' transform="translate(0 7)"'}><path class="halo" d="${esc(o.thumb)}"/><path class="trk" d="${esc(o.thumb)}"/>${st?`<circle class="st" cx="${st[1]}" cy="${st[2]}" r="5"/>`:''}</g></svg>
   <div class="pills"><span class="pill">${esc(fdate(o.date))}</span>${o.cloud&&o.visibility!=='public'?`<span class="pill">${esc(VIS[o.visibility])}</span>`:''}</div></div>
-  <div class="cb"><div class="who">${av(nm)}<div><b>${esc(nm)}</b><small>${esc(o.glider)}${o.cid?' · '+esc(o.cid):''}</small></div></div>
+  <div class="cb"><div class="who">${av(nm)}<div><b>${esc(nm)}</b><small>${esc(o.glider)}${o.cid?' · '+esc(o.cid):''}</small></div></div>${o.site_s?`<div class="csite" title="Start → Landung">${esc(o.site_s)} → ${esc(/^Außenlandung/.test(o.site_l)?'Außenlandung':o.site_l||'–')}</div>`:''}
   <div class="kp"><div><b>${nf(o.points,1)}</b>Punkte</div><div><b>${nf(o.km,1)}</b>km ${esc(o.type)}</div><div><b>${nf(o.speed,1)}</b>km/h</div></div></div></button>`}
-const cardsInto=(el,L,empty)=>{L.forEach(o=>{if(!o.tile){const c=tileCache.get(o.id);if(c)Object.assign(o,c)}});el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`;fixTiles(L.filter(o=>!o.tile))};
+const cardsInto=(el,L,empty)=>{L.forEach(o=>{if(!o.tile||!o.site_s){const c=tileCache.get(o.id);if(c)Object.assign(o,c)}});el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`;fixTiles(L.filter(o=>!o.tile||!o.site_s))};
 
 async function loadMe(user){
  if(!user){me=null;return}const fbn=(user.email||'pilot').split('@')[0];let p=null;
