@@ -13,6 +13,8 @@ service cloud.firestore {
         || (signedIn() && f.user_id == me())
         || (f.visibility == 'friends' && isFriendOf(f.user_id));
     }
+    // Admins (Firebase-UID): dürfen alles lesen und löschen, aber nichts ändern
+    function isAdmin() { return signedIn() && me() in ['7uJ5WXZPIjdy2yFipNkrMwKur0g2']; }
     function validVis(v) { return v in ['public', 'friends', 'private']; }
 
     // Profile
@@ -26,6 +28,7 @@ service cloud.firestore {
         && request.resource.data.display_name is string
         && request.resource.data.display_name.size() > 0 && request.resource.data.display_name.size() <= 60
         && getAfter(/databases/$(database)/documents/usernames/$(request.resource.data.usernameLower)).data.uid == uid;
+      allow delete: if isAdmin();
       allow update: if signedIn() && me() == uid
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['display_name', 'displayLower'])
         && request.resource.data.display_name is string
@@ -33,18 +36,19 @@ service cloud.firestore {
 
       // Bestätigte Gefährten: users/{uid}/friends/{andererUid}
       match /friends/{other} {
-        allow read: if signedIn() && (me() == uid || me() == other);
+        allow read: if signedIn() && (me() == uid || me() == other) || isAdmin();
         // Annehmen einer Anfrage "other_uid" (bzw. "uid_other") schreibt beide Seiten
         allow create: if signedIn() && request.resource.data.keys().hasOnly(['since']) && (
           (me() == uid && exists(/databases/$(database)/documents/friend_requests/$(other + '_' + uid)))
           || (me() == other && exists(/databases/$(database)/documents/friend_requests/$(uid + '_' + other))));
-        allow delete: if signedIn() && (me() == uid || me() == other);
+        allow delete: if signedIn() && (me() == uid || me() == other) || isAdmin();
       }
     }
 
     // Eindeutige Benutzernamen
     match /usernames/{name} {
       allow read: if true;
+      allow delete: if isAdmin();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['uid'])
         && request.resource.data.uid == me()
@@ -53,19 +57,19 @@ service cloud.firestore {
 
     // Gefährten-Anfragen: Dokument-ID "vonUid_anUid"
     match /friend_requests/{rid} {
-      allow read: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+      allow read: if signedIn() && (resource.data.from == me() || resource.data.to == me()) || isAdmin();
       allow create: if signedIn()
         && request.resource.data.keys().hasOnly(['from', 'to', 'created_at'])
         && request.resource.data.from == me()
         && request.resource.data.to != me()
         && rid == me() + '_' + request.resource.data.to
         && exists(/databases/$(database)/documents/users/$(request.resource.data.to));
-      allow delete: if signedIn() && (resource.data.from == me() || resource.data.to == me());
+      allow delete: if signedIn() && (resource.data.from == me() || resource.data.to == me()) || isAdmin();
     }
 
     // Flüge: Dokument-ID "uid_hash", IGC-Datei in Teilen unter /chunks
     match /flights/{fid} {
-      allow read: if canReadFlight(resource.data);
+      allow read: if canReadFlight(resource.data) || isAdmin();
       allow create: if signedIn()
         && request.resource.data.user_id == me()
         && validVis(request.resource.data.visibility)
@@ -75,15 +79,15 @@ service cloud.firestore {
         && request.resource.data.user_id == me()
         && request.resource.data.hash == resource.data.hash
         && validVis(request.resource.data.visibility);
-      allow delete: if signedIn() && resource.data.user_id == me();
+      allow delete: if signedIn() && resource.data.user_id == me() || isAdmin();
 
       match /chunks/{n} {
-        allow read: if canReadFlight(get(/databases/$(database)/documents/flights/$(fid)).data);
+        allow read: if isAdmin() || canReadFlight(get(/databases/$(database)/documents/flights/$(fid)).data);
         allow create: if signedIn()
           && getAfter(/databases/$(database)/documents/flights/$(fid)).data.user_id == me()
           && request.resource.data.keys().hasOnly(['data']);
         allow delete: if signedIn()
-          && get(/databases/$(database)/documents/flights/$(fid)).data.user_id == me();
+          && get(/databases/$(database)/documents/flights/$(fid)).data.user_id == me() || isAdmin();
       }
     }
   }

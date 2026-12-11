@@ -679,7 +679,7 @@ function renderPane(){
  const s=F.stats,p=$('#pane'),tr=F.taskRes;if(!p)return;
  const kv=a=>`<dl class="kv">${a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
  if(tabNow==='ov')p.innerHTML=kv([['Flugzeit',dur(s.dur)],['Start – Landung',`${hms(s.start)} – ${hms(s.end)}`],['Max. Höhe',nf(s.maxAlt)+' m'],['Min. Höhe (im Flug)',nf(s.minAlt)+' m'],['Geflogene Strecke',nf(s.track,1)+' km'],['Ø Steigen in Thermik',nf(s.climb,2)+' m/s'],['Kreisanteil',nf(s.circ*100,0)+' %'],['Ø Gleitzahl',s.ld?'1:'+nf(s.ld,0):'–'],['Ø Geschw. im Geradeausflug',nf(s.gSpeed,0)+' km/h'],['Höhengewinn gesamt',nf(s.gain)+' m'],['Max. Steigen (20 s)',nf(s.maxV,1)+' m/s'],['Max. Geschwindigkeit',nf(s.maxS,0)+' km/h'],['Kreisrichtung',`${nf(s.left*100,0)} % links · ${nf((1-s.left)*100,0)} % rechts`]])
-  +(cur.own?`<div class="row"><button class="btn" id="del" type="button">Flug löschen</button></div>`:'')+`<p class="hint">Datei: ${esc(cur.name)}</p>`;
+  +(cur.own||(cur.cloud&&isAdm())?`<div class="row"><button class="btn" id="del" type="button">Flug löschen${cur.own?'':' (Admin)'}</button></div>`:'')+`<p class="hint">Datei: ${esc(cur.name)}</p>`;
  if(tabNow==='th'){
   const bins=[[0,.5],[.5,1],[1,1.5],[1.5,2],[2,3],[3,99]],cnt=bins.map(([a,b])=>F.th.filter(z=>z.climb>=a&&z.climb<b).reduce((x,z)=>x+z.dur,0)),mx=Math.max(...cnt,1);
   p.innerHTML=kv([['Thermiken',s.nTh],['Zeit im Kreisflug',dur(s.tDur)],['Ø Steigen',nf(s.climb,2)+' m/s'],['Beste Thermik',F.th.length?nf(Math.max(...F.th.map(z=>z.climb)),1)+' m/s':'–']])
@@ -789,7 +789,7 @@ $('#side').addEventListener('click',async e=>{
  const tr=e.target.closest('tr[data-s]');if(tr){const s=+tr.dataset.s;setCursor(s);if(tr.dataset.e)selectRange(s,+tr.dataset.e);else if(map)map.panTo([F.la[s],F.lo[s]]);return}
  if(e.target.id==='saveIdx'){const v=+$('#idx').value;if(!(v>=50&&v<=160))return toast('Index zwischen 50 und 160 eingeben');cur.index=v;cur.pilot=$('#pil').value.trim()||cur.pilot;F.index=v;F.h={...F.h,pilot:cur.pilot};score(F);try{toast(await persist()?'Gespeichert':'Neu berechnet (nur in dieser Ansicht)')}catch(err){toast('Fehler: '+err.message)}renderSide();drawOverlays()}
  if(e.target.id==='saveRad'){const v=+$('#rad').value;if(!(v>0))return;cur.radius=v;F.taskRes=taskEval(F,v);try{await persist()}catch(err){toast('Fehler: '+err.message)}renderPane();drawOverlays()}
- if(e.target.id==='del'){if(e.target.dataset.c){try{cur.cloud?await cloud.del(cur.id):await dbDel(cur.id);toast('Flug gelöscht');location.hash='flights'}catch(err){toast('Fehler: '+err.message)}}else{e.target.dataset.c=1;e.target.textContent='Wirklich löschen?';e.target.classList.add('pri')}}
+ if(e.target.id==='del'){if(e.target.dataset.c){try{cur.cloud?await cloud.del(cur.id):await dbDel(cur.id);toast('Flug gelöscht');location.hash=cur.own?'flights':'feed'}catch(err){toast('Fehler: '+err.message)}}else{e.target.dataset.c=1;e.target.textContent='Wirklich löschen?';e.target.classList.add('pri')}}
 });
 $('#side').addEventListener('click',e=>{if(e.target.id==='cmpLoad')loadPool();if(e.target.id==='cmpAdd'){const id=$('#cmpSel')?.value;if(id)toggleCmp({dataset:{cmp:id,al:$('#cmpAl').value},checked:true})}});
 $('#side').addEventListener('change',async e=>{if(e.target.dataset.cmp){toggleCmp(e.target);return}if(e.target.id!=='visSel')return;try{await cloud.update(cur.id,{visibility:e.target.value});cur.visibility=e.target.value;toast('Sichtbarkeit: '+VIS[cur.visibility])}catch(err){toast('Fehler: '+err.message)}});
@@ -845,6 +845,8 @@ matchMedia('(prefers-color-scheme: dark)').addEventListener('change',drawChart);
 
 /* ---------- Online (Firebase): Konten, Flüge, Freunde ---------- */
 const CFG=window.SIMGLIDE_CONFIG||{};
+// Admins: müssen auch in firestore.rules (isAdmin) stehen, sonst lehnt die Datenbank ab
+const ADMINS=['7uJ5WXZPIjdy2yFipNkrMwKur0g2',...(CFG.admins||[])],isAdm=()=>!!(me&&ADMINS.includes(me.id));
 let fb=null,auth=null,fsdb=null;
 try{if(CFG.firebase?.apiKey&&window.firebase){firebase.initializeApp(CFG.firebase);auth=firebase.auth();fsdb=firebase.firestore();
  if(CFG.emulator){auth.useEmulator('http://127.0.0.1:9099');fsdb.useEmulator('127.0.0.1',8085)}fb=true}}catch(e){console.warn(e)}
@@ -976,15 +978,29 @@ async function renderPilot(id){
   const d=await US().doc(id).get();if(!d.exists){v.innerHTML='<div class="empty">Pilot nicht gefunden.</div>';return}
   const p={id,...d.data()},R=me&&me.id!==id?await rels():null;if(R)relCache=R;
   const st=me?(me.id===id?'self':R.st[id]):null,nm=p.display_name||p.username;
-  const L=st==='self'?await cloud.mine():await cloud.ofUser(id,st==='friend'?['public','friends']:['public'],200);
+  const adm=isAdm()&&me.id!==id;
+  const L=st==='self'?await cloud.mine():await cloud.ofUser(id,adm?['public','friends','private']:st==='friend'?['public','friends']:['public'],200);
   const sum=f=>L.reduce((s,o)=>s+(f(o)||0),0),since=p.created_at?.toDate?.();
   v.innerHTML=`<div class="phead">${av(nm,'xl')}<div><h1>${esc(nm)}</h1><p class="sub">@${esc(p.username)}${since?' · dabei seit '+since.toLocaleDateString('de-DE',{month:'long',year:'numeric'}):''}</p></div>
    ${st==='self'?'<a class="btn" href="#account">Profil bearbeiten</a>':me?faBtn(st,id):'<a class="btn pri" href="#login">Anmelden, um Freunde zu werden</a>'}</div>
    <div class="tiles"><div class="tile"><span>Flüge</span><b>${L.length}</b></div><div class="tile"><span>Flugzeit</span><b>${nf(sum(o=>o.dur)/3600,1)} h</b></div><div class="tile"><span>Wertungsstrecke</span><b>${nf(sum(o=>o.km),0)} km</b></div><div class="tile"><span>Bester Flug</span><b>${nf(Math.max(0,...L.map(o=>o.points||0)),1)} P</b></div></div>
+   ${adm?`<div class="box admin"><b>Admin</b><p class="hint">Löscht alle Flüge (auch private), das Profil, den Benutzernamen, Freundschaften und Anfragen dieses Piloten. Das Anmeldekonto selbst bleibt bestehen; es lässt sich nur in der Firebase-Konsole unter Authentication löschen.</p><button class="btn" id="wipe" type="button" data-id="${esc(id)}" data-u="${esc(p.usernameLower||'')}">Pilot und alle Daten löschen</button></div>`:''}
    <h2>Flüge</h2><div class="grid" id="pList"></div>`;
   cardsInto($('#pList'),L,st==='friend'||st==='self'?'Noch keine Flüge.':'Keine sichtbaren Flüge. Manche Flüge sind nur für Freunde sichtbar.');
  }catch(e){v.innerHTML=errBox(e)}
 }
+
+async function adminWipe(id,uname){
+ const fl=(await FL().where('user_id','==',id).get()).docs;
+ for(const d of fl)await cloud.del(d.id);
+ const fr=(await US().doc(id).collection('friends').get()).docs,rq=[...(await fsdb.collection('friend_requests').where('from','==',id).get()).docs,...(await fsdb.collection('friend_requests').where('to','==',id).get()).docs];
+ const b=fsdb.batch();fr.forEach(d=>{b.delete(d.ref);b.delete(FR(d.id,id))});rq.forEach(d=>b.delete(d.ref));
+ if(uname)b.delete(fsdb.collection('usernames').doc(uname));b.delete(US().doc(id));await b.commit();return fl.length}
+$('#vPilot').addEventListener('click',async e=>{const t=e.target;if(t.id!=='wipe'||!isAdm())return;
+ if(!t.dataset.c){t.dataset.c=1;t.textContent='Wirklich alles löschen?';t.classList.add('pri');return}
+ t.disabled=true;t.textContent='Lösche …';
+ try{const n=await adminWipe(t.dataset.id,t.dataset.u);feedCache=[];relCache=null;toast(`Pilot gelöscht (${n} Flug${n===1?'':'e'})`);location.hash='feed'}
+ catch(err){t.disabled=false;t.textContent='Pilot und alle Daten löschen';toast('Fehler: '+err.message+(/permission/i.test(err.message)?' – sind die neuen Regeln in Firebase veröffentlicht?':''))}});
 
 /* Anmelden / Registrieren */
 let authMode='in';const qs0=new URLSearchParams(location.search);let resetCode=qs0.get('mode')==='resetPassword'?qs0.get('oobCode'):null;if(resetCode)history.replaceState(null,'',location.pathname+location.search+'#login');

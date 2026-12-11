@@ -52,6 +52,13 @@ Wer die Firebase-Kommandozeile nutzt, kann Schritte 5 und 6 auch mit `firebase d
 ### Passwort-zurücksetzen-Link auf SimGlide umleiten
 Damit der Link in der E-Mail direkt in SimGlide ein neues Passwort setzt: Firebase-Konsole → **Authentication → Templates → Password reset** → Stift → **Customize action URL** → `https://jonasaltschaeffel-hue.github.io/SimGlide/` eintragen und speichern. Dort lässt sich auch die Sprache auf Deutsch stellen.
 
+### Admin
+Konten, deren Firebase-UID in `firestore.rules` in der Funktion `isAdmin()` steht, dürfen alle Flüge sehen und löschen. Ihre UID muss zusätzlich in `index.html` bei `ADMINS` stehen, damit die App die Knöpfe zeigt. Man findet die UID in der Firebase-Konsole unter Authentication → Users.
+- Auf jeder Flugseite gibt es dann „Flug löschen (Admin)“.
+- Auf jedem Pilotenprofil gibt es „Pilot und alle Daten löschen“. Das entfernt alle Flüge (auch private), das Profil, den Benutzernamen, Freundschaften und Anfragen. Das Anmeldekonto selbst löscht man in der Firebase-Konsole unter Authentication.
+
+Nach jeder Änderung an `firestore.rules` die Datei in der Firebase-Konsole unter Firestore Database → Regeln komplett einfügen und „Veröffentlichen“.
+
 ### Speicherung
 
 - Konten: Firebase Authentication (E-Mail und Passwort)
