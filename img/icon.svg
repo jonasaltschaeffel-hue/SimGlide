@@ -1,0 +1,63 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 1024" width="1024" height="1024">
+<defs>
+ <linearGradient id="sky" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#1450b8"/><stop offset=".55" stop-color="#3a92ea"/><stop offset="1" stop-color="#9fd6ff"/></linearGradient>
+ <radialGradient id="sun" cx=".82" cy=".16" r=".55"><stop offset="0" stop-color="#ffffff" stop-opacity="1"/><stop offset=".08" stop-color="#fff4c2" stop-opacity=".9"/><stop offset=".3" stop-color="#ffe9a8" stop-opacity=".28"/><stop offset="1" stop-color="#bfe3ff" stop-opacity="0"/></radialGradient>
+ <filter id="soft" x="-20%" y="-20%" width="140%" height="140%"><feGaussianBlur stdDeviation="6"/></filter>
+ <filter id="blur2"><feGaussianBlur stdDeviation="2.2"/></filter>
+ <filter id="sh" x="-20%" y="-20%" width="140%" height="160%"><feDropShadow dx="0" dy="14" stdDeviation="14" flood-color="#062a66" flood-opacity=".35"/></filter>
+ <linearGradient id="cl" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".6" stop-color="#eef5ff"/><stop offset="1" stop-color="#b9cfe8"/></linearGradient>
+ <linearGradient id="wingN" x1="0" y1="0" x2="1" y2="0"><stop offset="0" stop-color="#d9e3ee"/><stop offset=".5" stop-color="#ffffff"/><stop offset="1" stop-color="#c8d4e2"/></linearGradient>
+ <linearGradient id="wingF" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#aebfd3"/><stop offset="1" stop-color="#e9f0f7"/></linearGradient>
+ <linearGradient id="fus" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#ffffff"/><stop offset=".55" stop-color="#eef3f8"/><stop offset="1" stop-color="#a9b9cc"/></linearGradient>
+ <linearGradient id="can" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#6fb4ff"/><stop offset=".45" stop-color="#173a6b"/><stop offset="1" stop-color="#0a1a33"/></linearGradient>
+ <clipPath id="r"><rect width="1024" height="1024" rx="0"/></clipPath>
+</defs>
+<g clip-path="url(#r)">
+ <rect width="1024" height="1024" fill="url(#sky)"/>
+ <rect width="1024" height="1024" fill="url(#sun)"/>
+ <!-- Sonnenstrahlen dezent -->
+ <g opacity=".10" fill="#fff"><path d="M840 160 L0 520 L0 600Z"/><path d="M840 160 L120 1024 L260 1024Z"/><path d="M840 160 L600 1024 L700 1024Z"/></g>
+ <!-- hohe Schleierwolken -->
+ <g opacity=".35" filter="url(#soft)" fill="#fff"><ellipse cx="200" cy="170" rx="210" ry="18"/><ellipse cx="330" cy="215" rx="160" ry="12"/></g>
+ <!-- Cumulus hinten -->
+ <g filter="url(#blur2)" opacity=".85">
+  <g fill="url(#cl)"><circle cx="90" cy="700" r="90"/><circle cx="200" cy="650" r="110"/><circle cx="330" cy="690" r="95"/><circle cx="450" cy="720" r="80"/><circle cx="880" cy="690" r="100"/><circle cx="990" cy="650" r="120"/><circle cx="770" cy="730" r="80"/><rect x="0" y="700" width="1024" height="120"/></g>
+ </g>
+ <!-- Cumulus vorne -->
+ <g filter="url(#blur2)">
+  <g fill="url(#cl)"><circle cx="-20" cy="860" r="140"/><circle cx="160" cy="800" r="130"/><circle cx="330" cy="840" r="120"/><circle cx="500" cy="810" r="135"/><circle cx="680" cy="850" r="125"/><circle cx="860" cy="800" r="140"/><circle cx="1040" cy="850" r="130"/><rect x="0" y="850" width="1024" height="200"/></g>
+  <g fill="#9fb8d6" opacity=".5"><ellipse cx="300" cy="960" rx="300" ry="60"/><ellipse cx="800" cy="970" rx="300" ry="60"/></g>
+ </g>
+ <!-- Segelflugzeug -->
+ <g filter="url(#sh)" transform="translate(-10,-50) rotate(-9 540 440)">
+  <!-- ferner Flügel -->
+  <path d="M600 432 L640 430 L842 196 L834 190 Z" fill="url(#wingF)"/>
+  <path d="M842 196 L834 190 L850 160 L853 166Z" fill="#c6d3e2"/>
+  <!-- Höhenleitwerk hinten -->
+  <path d="M232 318 L300 300 L322 304 L262 326Z" fill="#d6e0eb"/>
+  <!-- Rumpf -->
+  <path d="M800 452 C800 430 770 418 720 416 C680 414 640 418 600 424 L330 448 L268 454 C258 455 256 466 266 468 L340 474 L600 482 C660 486 720 486 760 478 C788 472 800 466 800 452Z" fill="url(#fus)"/>
+  <path d="M600 470 L340 466 L268 462 L266 468 L340 474 L600 482Z" fill="#9aabc0" opacity=".6"/>
+  <!-- Seitenleitwerk (T) -->
+  <path d="M276 456 L250 330 L288 322 L330 448 Z" fill="url(#fus)"/>
+  <path d="M250 330 L288 322 L292 336 L256 344Z" fill="#c7d3e1"/>
+  <path d="M206 330 L330 296 L336 304 L216 340Z" fill="#f4f8fc"/>
+  <!-- Haube -->
+  <path d="M752 424 C730 404 690 400 650 410 C640 413 634 418 636 422 C680 420 720 420 752 424Z" fill="url(#can)"/>
+  <path d="M700 409 C688 408 672 410 662 413" stroke="#cfe6ff" stroke-width="3" fill="none" stroke-linecap="round" opacity=".8"/>
+  <!-- Rad -->
+  <ellipse cx="640" cy="488" rx="11" ry="9" fill="#1d2b3d"/>
+  <!-- naher Flügel -->
+  <path d="M598 452 L668 448 L440 736 L424 740 Z" fill="url(#wingN)"/>
+  <path d="M440 736 L424 740 L402 780 L408 780 Z" fill="#dfe8f2"/>
+  <path d="M598 452 L612 451 L432 738 L424 740Z" fill="#9fb0c4" opacity=".55"/>
+  <!-- Kennung -->
+  <text x="430" y="461" font-family="Arial,Helvetica,sans-serif" font-size="15" font-weight="700" fill="#2a4a78" opacity=".7">D-SG</text>
+ </g>
+ <!-- Schriftzug -->
+ <g font-family="'Avenir Next','Segoe UI',Helvetica,Arial,sans-serif" font-weight="800" text-anchor="middle">
+  <text x="512" y="950" font-size="176" fill="#0a2f73" opacity=".22" letter-spacing="-4" transform="translate(0,10)" filter="url(#blur2)">SimGlide</text>
+  <text x="512" y="950" font-size="176" letter-spacing="-4" stroke="#fff" stroke-width="10" stroke-linejoin="round" paint-order="stroke" fill="#0b3f9e">Sim<tspan fill="#ff9d1c">Glide</tspan></text>
+ </g>
+</g>
+</svg>

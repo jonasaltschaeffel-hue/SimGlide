@@ -4,6 +4,9 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>SimGlide Flugbuch</title>
+<link rel="apple-touch-icon" href="img/icon-180.png">
+<meta name="apple-mobile-web-app-title" content="SimGlide">
+<link rel="manifest" href="manifest.webmanifest">
 <link rel="icon" href="data:image/svg+xml,%3Csvg%20viewBox%3D%220%200%2036%2036%22%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%3E%3Crect%20width%3D%2236%22%20height%3D%2236%22%20rx%3D%2210%22%20fill%3D%22%231f6fd6%22/%3E%3Ccircle%20cx%3D%2226%22%20cy%3D%2210.5%22%20r%3D%224.6%22%20fill%3D%22%23ff7a45%22/%3E%3Cpath%20d%3D%22M0%2028.5c4.6-3%209-4%2013.4-2.6%203.6%201.2%206.6.9%2010-1.1%204.2-2.4%208.4-2.6%2012.6-.7V36H0z%22%20fill%3D%22%23fff%22%20opacity%3D%22.2%22/%3E%3Cg%20fill%3D%22%23fff%22%3E%3Cpath%20d%3D%22M2.3%2015.6Q10.2%2017.9%2018%2018.7q7.8-.8%2015.7-3.1l.1%201.1Q26%2019.6%2018%2020.9q-8-1.3-15.8-4.2z%22/%3E%3Cellipse%20cx%3D%2218%22%20cy%3D%2220.4%22%20rx%3D%222.1%22%20ry%3D%222.4%22/%3E%3Crect%20x%3D%2217.35%22%20y%3D%2211.2%22%20width%3D%221.3%22%20height%3D%228.4%22%20rx%3D%22.6%22/%3E%3Crect%20x%3D%2214.2%22%20y%3D%2210.7%22%20width%3D%227.6%22%20height%3D%221.3%22%20rx%3D%22.65%22/%3E%3C/g%3E%3C/svg%3E">
 <meta name="claude:search" content="Ein Online-Flugbuch für Segelflüge aus dem Condor Soaring Simulator: IGC-Dateien hochladen, Flugweg auf der Karte, Barogramm mit Wiedergabe und Thermik-, Gleit- und Streckenanalyse. Kartenbasierte Flugansicht mit Seitenleiste und Statistik, ähnlich einer Segelflug-Wertungsplattform.">
 <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css">
@@ -516,14 +519,15 @@ function tilesSVG(t){if(!t)return'';const n=2**t.z,o=[];
 const mem=new Map();let dbp=null;
 function db(){if(dbp)return dbp;dbp=new Promise(res=>{try{const r=indexedDB.open('simglide',1);r.onupgradeneeded=()=>r.result.createObjectStore('flights',{keyPath:'id'});r.onsuccess=()=>res(r.result);r.onerror=()=>res(null)}catch(e){res(null)}});return dbp}
 async function tx(mode,fn){const d=await db();if(!d)return null;return new Promise((res,rej)=>{try{const q=fn(d.transaction('flights',mode).objectStore('flights'));q.onsuccess=()=>res(q.result);q.onerror=()=>rej(q.error)}catch(e){res(null)}})}
-const dbAll=async()=>((await tx('readonly',s=>s.getAll()))||[...mem.values()]).map(o=>reIndex({...o,date:upDate(o.added)}));
+const dbAll=async()=>((await tx('readonly',s=>s.getAll()))||[...mem.values()]).map(o=>reIndex({...o,date:dOf(o)}));
 const dbPut=async o=>{mem.set(o.id,o);await tx('readwrite',s=>s.put(o))};
 const dbDel=async id=>{mem.delete(id);await tx('readwrite',s=>s.delete(id))};
 const dbGet=async id=>(await tx('readonly',s=>s.get(id)))||mem.get(id);
 const hash=s=>{let h=2166136261;for(let i=0;i<s.length;i++){h^=s.charCodeAt(i);h=Math.imul(h,16777619)}return(h>>>0).toString(16)};
 
 function geoOf(F){let a=90,b=-90,c=180,d=-180;for(let i=F.to;i<=F.ld;i+=5){a=Math.min(a,F.la[i]);b=Math.max(b,F.la[i]);c=Math.min(c,F.lo[i]);d=Math.max(d,F.lo[i])}return{t_start:Math.round(F.stats.start),t_end:Math.round(F.stats.end),lat_c:+((a+b)/2).toFixed(4),lon_c:+((c+d)/2).toFixed(4)}}
-function meta(F,o){const b=F.best,th=thumbGeo(F);return{...o,...geoOf(F),pilot:o.pilot??F.h.pilot??'Unbekannt',glider:F.h.glider||'Unbekannt',reg:F.h.reg||'',cid:F.h.cid||'',date:upDate(o.added),dur:F.stats.dur,km:b.km,type:b.type,points:b.points,speed:b.speed,index:F.index,thumb:th.d,tile:th.tile,task:F.taskRes?.done?F.taskRes.speed:null}}
+const dOf=o=>o.dman&&/^\d{4}-\d\d-\d\d$/.test(o.date||'')?o.date:upDate(o.added);
+function meta(F,o){const b=F.best,th=thumbGeo(F);return{...o,...geoOf(F),pilot:o.pilot??F.h.pilot??'Unbekannt',glider:F.h.glider||'Unbekannt',reg:F.h.reg||'',cid:F.h.cid||'',date:dOf(o),dur:F.stats.dur,km:b.km,type:b.type,points:b.points,speed:b.speed,index:F.index,thumb:th.d,tile:th.tile,task:F.taskRes?.done?F.taskRes.speed:null}}
 async function addFiles(files){
  let ok=0,last=null,dup=0;const vis=$('#vis').value;
  for(const f of files){
@@ -655,7 +659,7 @@ async function openFlight(id){
  clearCmp();matches=null;matchErr=null;pool=null;cur=o;stop();sel=null;
  try{F=analyze(parseIGC(o.igc),{index:o.index,radius:o.radius})}catch(e){toast('Flug konnte nicht gelesen werden: '+e.message);return}
  if(o.pilot)F.h={...F.h,pilot:o.pilot};
- const hadGeo=o.t_start!=null&&o.lat_c!=null;Object.assign(o,geoOf(F));const dateFix=o.date!==upDate(o.added)||(o.cloud&&o.fdRaw!==upDate(o.added));o.date=upDate(o.added);
+ const hadGeo=o.t_start!=null&&o.lat_c!=null;Object.assign(o,geoOf(F));const dd=dOf(o),dateFix=o.date!==dd||(o.cloud&&o.fdRaw!==dd);o.date=dd;
  cursorI=F.to;renderSide();initMap();
  {const oid=o.id;findMatches(o).then(m=>{if(cur?.id!==oid)return;matches=m;markMtTab();if(tabNow==='mt')renderPane()}).catch(e=>{if(cur?.id!==oid)return;matches=[];matchErr=e;markMtTab();if(tabNow==='mt')renderPane()})}
  if(o.own&&(!hadGeo||dateFix||!o.tile))persist().catch(()=>{});
@@ -679,6 +683,7 @@ function renderPane(){
  const s=F.stats,p=$('#pane'),tr=F.taskRes;if(!p)return;
  const kv=a=>`<dl class="kv">${a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
  if(tabNow==='ov')p.innerHTML=kv([['Flugzeit',dur(s.dur)],['Start – Landung',`${hms(s.start)} – ${hms(s.end)}`],['Max. Höhe',nf(s.maxAlt)+' m'],['Min. Höhe (im Flug)',nf(s.minAlt)+' m'],['Geflogene Strecke',nf(s.track,1)+' km'],['Ø Steigen in Thermik',nf(s.climb,2)+' m/s'],['Kreisanteil',nf(s.circ*100,0)+' %'],['Ø Gleitzahl',s.ld?'1:'+nf(s.ld,0):'–'],['Ø Geschw. im Geradeausflug',nf(s.gSpeed,0)+' km/h'],['Höhengewinn gesamt',nf(s.gain)+' m'],['Max. Steigen (20 s)',nf(s.maxV,1)+' m/s'],['Max. Geschwindigkeit',nf(s.maxS,0)+' km/h'],['Kreisrichtung',`${nf(s.left*100,0)} % links · ${nf((1-s.left)*100,0)} % rechts`]])
+  +`${cur.own?`<div class="row"><label for="fdt">Flugdatum</label><input id="fdt" type="date" value="${esc(cur.date||'')}" max="${upDate()}" style="width:auto"><button class="btn" id="saveDate" type="button">Datum speichern</button>${cur.dman?'<button class="btn sm" id="resetDate" type="button" title="Wieder den Tag des Hochladens verwenden">Upload-Tag</button>':''}</div>`:''}`
   +(cur.own||(cur.cloud&&isAdm())?`<div class="row"><button class="btn" id="del" type="button">Flug löschen${cur.own?'':' (Admin)'}</button></div>`:'')+`<p class="hint">Datei: ${esc(cur.name)}</p>`;
  if(tabNow==='th'){
   const bins=[[0,.5],[.5,1],[1,1.5],[1.5,2],[2,3],[3,99]],cnt=bins.map(([a,b])=>F.th.filter(z=>z.climb>=a&&z.climb<b).reduce((x,z)=>x+z.dur,0)),mx=Math.max(...cnt,1);
@@ -787,6 +792,7 @@ $('#base').onchange=e=>setBase(e.target.value);
 $('#side').addEventListener('click',async e=>{
  const tb=e.target.closest('.tab');if(tb){tabNow=tb.dataset.t;document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('on',x===tb));renderPane();return}
  const tr=e.target.closest('tr[data-s]');if(tr){const s=+tr.dataset.s;setCursor(s);if(tr.dataset.e)selectRange(s,+tr.dataset.e);else if(map)map.panTo([F.la[s],F.lo[s]]);return}
+ if(e.target.id==='saveDate'||e.target.id==='resetDate'){if(!cur.own)return;const r=e.target.id==='resetDate',v=$('#fdt').value;if(!r&&!/^\d{4}-\d\d-\d\d$/.test(v))return toast('Bitte ein Datum wählen');const old=[cur.dman,cur.date];cur.dman=!r;cur.date=r?upDate(cur.added):v;try{await persist();toast(r?'Datum zurückgesetzt':'Datum gespeichert')}catch(err){[cur.dman,cur.date]=old;toast('Fehler: '+err.message)}renderSide();return}
  if(e.target.id==='saveIdx'){const v=+$('#idx').value;if(!(v>=50&&v<=160))return toast('Index zwischen 50 und 160 eingeben');cur.index=v;cur.pilot=$('#pil').value.trim()||cur.pilot;F.index=v;F.h={...F.h,pilot:cur.pilot};score(F);try{toast(await persist()?'Gespeichert':'Neu berechnet (nur in dieser Ansicht)')}catch(err){toast('Fehler: '+err.message)}renderSide();drawOverlays()}
  if(e.target.id==='saveRad'){const v=+$('#rad').value;if(!(v>0))return;cur.radius=v;F.taskRes=taskEval(F,v);try{await persist()}catch(err){toast('Fehler: '+err.message)}renderPane();drawOverlays()}
  if(e.target.id==='del'){if(e.target.dataset.c){try{cur.cloud?await cloud.del(cur.id):await dbDel(cur.id);toast('Flug gelöscht');location.hash=cur.own?'flights':'feed'}catch(err){toast('Fehler: '+err.message)}}else{e.target.dataset.c=1;e.target.textContent='Wirklich löschen?';e.target.classList.add('pri')}}
@@ -854,8 +860,8 @@ let me=null,relCache=null,registering=false;
 const FID=/^[A-Za-z0-9_-]{6,128}$/;
 const VIS={public:'Öffentlich',friends:'Nur Freunde',private:'Privat'};
 const TS=()=>firebase.firestore.FieldValue.serverTimestamp();
-const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,date:r.created_at?.toMillis?upDate(r.created_at.toMillis()):(r.flight_date||''),fdRaw:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',tile:r.tile||null,t_start:r.t_start??null,t_end:r.t_end??null,lat_c:r.lat_c??null,lon_c:r.lon_c??null,added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
-const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||'',duration_s:Math.round(o.dur||0),km:o.km??0,score_type:o.type||'',points:o.points??0,speed:o.speed??null,glider_index:o.index??100,radius:o.radius??null,task_speed:o.task??null,thumb:o.thumb||'',tile:o.tile||null,t_start:o.t_start??null,t_end:o.t_end??null,lat_c:o.lat_c??null,lon_c:o.lon_c??null});
+const fromDoc=d=>{const r=d.data();return{id:d.id,cloud:true,user_id:r.user_id,name:r.file_name,visibility:r.visibility,pilot:r.pilot,glider:r.glider,reg:r.reg,cid:r.cid,dman:!!r.date_manual,date:r.date_manual&&r.flight_date?r.flight_date:r.created_at?.toMillis?upDate(r.created_at.toMillis()):(r.flight_date||''),fdRaw:r.flight_date||'',dur:r.duration_s,km:r.km,type:r.score_type,points:r.points,speed:r.speed,index:r.glider_index,radius:r.radius,task:r.task_speed,thumb:r.thumb||'',tile:r.tile||null,t_start:r.t_start??null,t_end:r.t_end??null,lat_c:r.lat_c??null,lon_c:r.lon_c??null,added:r.created_at?.toMillis?.()||Date.now(),gz:!!r.gz,owner:{username:r.owner_username||'',display_name:r.owner_name||''}}};
+const toRow=o=>({file_name:o.name||'',pilot:o.pilot||'',glider:o.glider||'',reg:o.reg||'',cid:o.cid||'',flight_date:o.date||'',date_manual:!!o.dman,duration_s:Math.round(o.dur||0),km:o.km??0,score_type:o.type||'',points:o.points??0,speed:o.speed??null,glider_index:o.index??100,radius:o.radius??null,task_speed:o.task??null,thumb:o.thumb||'',tile:o.tile||null,t_start:o.t_start??null,t_end:o.t_end??null,lat_c:o.lat_c??null,lon_c:o.lon_c??null});
 const isDup=e=>/duplicate|already-exists/i.test(e.message||e.code||'');
 async function gzip(txt){if(!window.CompressionStream)return{u8:new TextEncoder().encode(txt),gz:false};return{u8:new Uint8Array(await new Response(new Blob([txt]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer()),gz:true}}
 async function gunzip(u8,gz){if(!gz)return new TextDecoder().decode(u8);return new Response(new Blob([u8]).stream().pipeThrough(new DecompressionStream('gzip'))).text()}
