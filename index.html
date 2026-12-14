@@ -125,6 +125,7 @@ main{min-height:calc(100% - 64px)}
 /* Boxen, Tabellen */
 .sites{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 2px;font-size:13px}.sites span{display:flex;flex-direction:column}.sites i{font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .csite{font-size:12px;color:var(--mute);margin:-2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.remember{display:flex;align-items:center;gap:8px;font-size:14px;margin:2px 0 12px;cursor:pointer}.remember input{width:18px;height:18px;margin:0}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;margin-bottom:18px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:22px 0}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
@@ -168,7 +169,8 @@ tbody tr:hover{background:var(--soft)}
 .link{background:none;border:0;color:var(--acc);cursor:pointer;padding:12px 0;font-weight:600}
 .msg{margin:6px 0 0;font-size:15px}.msg.bad{color:var(--bad)}.msg.ok{color:var(--ok)}
 .authwrap{max-width:460px;margin:0 auto}
-.authwrap .box{box-shadow:var(--sh);border:0;padding:28px}
+.authwrap .box{box-shadow:var(--sh);border:0;padding:28px;color:var(--ink);text-shadow:none}
+.authwrap .box h1,.authwrap .box h2{color:var(--ink);text-shadow:none}
 /* Flugansicht */
 .fv{display:grid;grid-template-columns:400px minmax(0,1fr);grid-template-rows:minmax(0,1fr) 260px;grid-template-areas:"side map" "side chart";height:calc(100vh - 64px)}
 .side{grid-area:side;background:var(--panel);border-right:1px solid var(--line);overflow-y:auto}
@@ -305,6 +307,7 @@ tbody tr:hover{background:var(--soft)}
      <label class="fld up" hidden>Anzeigename<input id="aName" autocomplete="name" maxlength="60" placeholder="z. B. Max Mustermann"></label>
      <label class="fld">E-Mail<input id="aMail" type="email" autocomplete="email" required></label>
      <label class="fld" id="pwF"><span id="pwL">Passwort</span><input id="aPw" type="password" autocomplete="current-password"></label>
+     <label class="remember" id="remF"><input type="checkbox" id="aRem" checked> Auf diesem Gerät angemeldet bleiben</label>
      <label class="fld" id="pw2F" hidden>Neues Passwort wiederholen<input id="aPw2" type="password" autocomplete="new-password"></label>
      <button class="btn pri wide" type="submit" id="aGo">Anmelden</button>
      <button class="link" type="button" id="aForgot">Passwort vergessen?</button>
@@ -1070,11 +1073,15 @@ $('#vPilot').addEventListener('click',async e=>{const t=e.target;if(t.id!=='wipe
  catch(err){t.disabled=false;t.textContent='Pilot und alle Daten löschen';toast('Fehler: '+err.message+(/permission/i.test(err.message)?' – sind die neuen Regeln in Firebase veröffentlicht?':''))}});
 
 /* Anmelden / Registrieren */
+// Angemeldet bleiben: dauerhaft auf dem Gerät (LOCAL) oder nur bis der Tab/Browser geschlossen wird (SESSION)
+const setRemember=async()=>{const r=$('#aRem').checked;try{localStorage.setItem('sg_rem',r?'1':'0')}catch(e){}
+ await auth.setPersistence(r?firebase.auth.Auth.Persistence.LOCAL:firebase.auth.Auth.Persistence.SESSION)};
+try{if(localStorage.getItem('sg_rem')==='0')$('#aRem').checked=false}catch(e){}
 let authMode='in';const qs0=new URLSearchParams(location.search);let resetCode=qs0.get('mode')==='resetPassword'?qs0.get('oobCode'):null;if(resetCode)history.replaceState(null,'',location.pathname+location.search+'#login');
 function setAuthMode(m){authMode=m;
  document.querySelectorAll('#authMode button').forEach(b=>b.classList.toggle('on',b.dataset.m===m));
  document.querySelectorAll('.fld.up').forEach(e=>e.hidden=m!=='up');$('#pwF').hidden=m==='reset';$('#aForgot').hidden=m!=='in';
- $('#pw2F').hidden=m!=='newpw';$('#authMode').hidden=m==='newpw';$('#aMail').readOnly=m==='newpw';$('#pwL').textContent=m==='newpw'?'Neues Passwort':'Passwort';
+ $('#pw2F').hidden=m!=='newpw';$('#remF').hidden=!(m==='in'||m==='up');$('#authMode').hidden=m==='newpw';$('#aMail').readOnly=m==='newpw';$('#pwL').textContent=m==='newpw'?'Neues Passwort':'Passwort';
  $('#aGo').textContent={in:'Anmelden',up:'Konto erstellen',reset:'Link zum Zurücksetzen senden',newpw:'Passwort speichern'}[m];
  $('#authTitle').textContent={in:'Anmelden',up:'Konto erstellen',reset:'Passwort zurücksetzen',newpw:'Neues Passwort festlegen'}[m];
  $('#aPw').autocomplete=m==='up'||m==='newpw'?'new-password':'current-password';$('#aMsg').textContent='';
@@ -1095,14 +1102,14 @@ $('#authForm').onsubmit=async e=>{
    await auth.confirmPasswordReset(resetCode,pw);resetCode=null;history.replaceState(null,'',location.pathname+'#login');
    await auth.signInWithEmailAndPassword(mail,pw);toast('Passwort geändert. Du bist angemeldet.');location.hash='feed'}
   else if(authMode==='reset'){await auth.sendPasswordResetEmail(mail);say('Wenn es ein Konto mit dieser Adresse gibt, ist jetzt eine E-Mail mit einem Link unterwegs.',true)}
-  else if(authMode==='in'){if(!pw)throw new Error('Bitte das Passwort eingeben.');await auth.signInWithEmailAndPassword(mail,pw);toast('Willkommen zurück!');location.hash='feed'}
+  else if(authMode==='in'){if(!pw)throw new Error('Bitte das Passwort eingeben.');await setRemember();await auth.signInWithEmailAndPassword(mail,pw);toast('Willkommen zurück!');location.hash='feed'}
   else{
    const u=$('#aUser').value.trim(),dn=$('#aName').value.trim()||u,lower=u.toLowerCase();
    if(!/^[A-Za-z0-9_.-]{3,24}$/.test(u))throw new Error('Benutzername: 3 bis 24 Zeichen, nur Buchstaben, Ziffern und _ . -');
    if(pw.length<6)throw new Error('Das Passwort braucht mindestens 6 Zeichen.');
    if((await fsdb.collection('usernames').doc(lower).get()).exists)throw new Error('Dieser Benutzername ist schon vergeben.');
    registering=true;let cred;
-   try{cred=await auth.createUserWithEmailAndPassword(mail,pw);
+   await setRemember();try{cred=await auth.createUserWithEmailAndPassword(mail,pw);
     const b=fsdb.batch();b.set(US().doc(cred.user.uid),{username:u,usernameLower:lower,display_name:dn.slice(0,60),displayLower:dn.slice(0,60).toLowerCase(),created_at:TS()});b.set(fsdb.collection('usernames').doc(lower),{uid:cred.user.uid});
     try{await b.commit()}catch(err){await cred.user.delete().catch(()=>{});throw err}
    }finally{registering=false}
