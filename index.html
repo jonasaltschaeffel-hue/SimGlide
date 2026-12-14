@@ -1125,6 +1125,7 @@ async function renderAccount(){
  $('#acctBox').innerHTML=`<div class="box"><div class="who">${av(me.display_name)}<div><b>${esc(me.display_name)}</b><small>@${esc(me.username)} · ${esc(me.email)}</small></div></div>
   <label class="fld" style="margin-top:16px">Anzeigename<input id="dn" value="${esc(me.display_name)}" maxlength="60"></label>
   <div class="row"><button class="btn pri" id="saveDn" type="button">Speichern</button><a class="btn" href="#pilot-${esc(me.id)}">Mein Profil ansehen</a></div></div>
+ <div class="box"><h2>Anmeldung</h2><label class="remember"><input type="checkbox" id="accRem"${(()=>{try{return localStorage.getItem('sg_rem')==='0'?'':' checked'}catch(e){return' checked'}})()}> Auf diesem Gerät angemeldet bleiben</label><p class="hint" style="margin:0">Ohne Häkchen wirst du abgemeldet, sobald du den Browser bzw. Tab schließt.</p></div>
  <div class="box"><h2>Passwort ändern</h2><form id="pwForm" novalidate><input type="email" autocomplete="username" value="${esc(me.email)}" hidden><label class="fld">Aktuelles Passwort<input id="opw" type="password" autocomplete="current-password"></label><label class="fld">Neues Passwort<input id="npw" type="password" autocomplete="new-password" minlength="6"></label><label class="fld">Neues Passwort wiederholen<input id="npw2" type="password" autocomplete="new-password"></label><button class="btn pri" id="savePw" type="submit">Passwort ändern</button><p class="msg" id="pwMsg" role="status"></p></form></div>
  ${loc.length?`<div class="box"><h2>Flüge auf diesem Gerät</h2><p class="sub">${loc.length} Flug${loc.length>1?'e sind':' ist'} nur in diesem Browser gespeichert.</p><div class="row"><label class="vis">Sichtbarkeit <select id="vis2">${opts}</select></label><button class="btn pri" id="migrate" type="button">In mein Konto übertragen</button></div></div>`:''}
  <div class="box"><button class="btn" id="logout" type="button">Abmelden</button></div>`;
@@ -1145,6 +1146,8 @@ $('#vAccount').addEventListener('submit',async e=>{if(e.target.id!=='pwForm')ret
   await u.updatePassword(n);$('#opw').value=$('#npw').value=$('#npw2').value='';say('Passwort geändert.',true);toast('Passwort geändert')}
  catch(err){say(/invalid-credential|wrong-password/.test(err?.code||'')?'Das aktuelle Passwort ist falsch.':/too-many-requests/.test(err?.code||'')?'Zu viele Versuche. Bitte später noch einmal probieren.':trErr(err))}
  finally{b.disabled=false}});
+$('#vAccount').addEventListener('change',async e=>{if(e.target.id!=='accRem')return;const r=e.target.checked;$('#aRem').checked=r;
+ try{await setRemember();toast(r?'Du bleibst auf diesem Gerät angemeldet':'Abmeldung beim Schließen des Browsers')}catch(err){toast('Fehler: '+err.message)}});
 $('#vAccount').addEventListener('click',async e=>{
  const id=e.target.id;
  try{
