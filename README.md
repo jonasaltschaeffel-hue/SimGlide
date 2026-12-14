@@ -16,6 +16,7 @@ Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung
 - **Wertung** (eigene, angelehnt an Online-Wettbewerbe): Freie Strecke (bis 5 Schenkel), flaches Dreieck (×1,2) und FAI-Dreieck (×1,3), geteilt durch den Flugzeugindex nach der [DAeC-Indexliste Wettbewerbe 2026](https://www.daec.de/media/files/Dateien/Sportarten/Segelflug/Downloads/DAeC_Indexliste_Wettbewerbe_2026.pdf), Tabelle „Klassenübergreifend“. Nur ein Admin kann den Index eines Flugs festlegen. Ältere Flüge mit automatisch vergebenem Index werden beim Laden umgestellt.
 - **Aufgabe**: Die in der IGC-Datei deklarierte Condor-Aufgabe (C-Datensätze) wird angezeigt und vereinfacht mit Zylindern geprüft (Abflug, Wendepunkte, Ankunft, Aufgabengeschwindigkeit).
 - **Start- und Landeplatz**: aus den Flugplätzen der Condor-Aufgabe (sonst Entfernung und Richtung zum nächsten Platz, z. B. „Außenlandung 5 km O Noetsch“), dazu die Condor-Landschaft.
+- **Start und Motor**: erkennt F-Schlepp, Windenstart, Eigenstart und Luftstart (Schleppzeit, Ausklinkhöhe) sowie Motorläufe aus ENL/MOP/RPM der IGC-Datei. Karte und Barogramm markieren sie; gewertet wird ab dem Ausklinken bzw. Motor aus bis zum nächsten Motorstart.
 - **Flugdatum**: standardmäßig der Tag des Hochladens, bei eigenen Flügen in der Übersicht änderbar.
 - **Rangliste**: Piloten-Wertung (Summe der 6 besten Flüge) und beste Einzelflüge, indexkorrigiert; Zeitraum Saison, Monat oder gesamt.
 - **Statistik**: Summen, Strecke pro Monat, Bestenliste, Rangliste nach Pilot und Flugzeug.

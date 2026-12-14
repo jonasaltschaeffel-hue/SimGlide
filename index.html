@@ -383,7 +383,7 @@ const reIndex=o=>{if(!o||!o.glider||o.idxAdm)return o;const old=o.index??100,v=g
 
 /* ---------- IGC einlesen ---------- */
 function parseIGC(txt){
- const h={},fx=[],task=[],cAll=[],apt={},tpn={};let prev=-1,day=0;
+ const h={},fx=[],task=[],cAll=[],apt={},tpn={};let prev=-1,day=0,ext=null;
  for(const raw of txt.split(/\r?\n/)){
   const l=raw.trim();if(!l)continue;const c=l[0];let m;
   if(c==='H'){
@@ -394,6 +394,7 @@ function parseIGC(txt){
    else if(m=l.match(/^H[FOP]CID[^:]*:(.*)$/))h.cid=m[1].trim();
    else if(m=l.match(/^H[FOP]SIT[^:]*:(.*)$/))h.site=m[1].trim();
    else if(m=l.match(/^H[FOP]CCL[^:]*:(.*)$/))h.cls=m[1].trim();
+  }else if(c==='I'&&!ext){ext={};for(let k=3;k+7<=l.length;k+=7){const code=l.slice(k+4,k+7);if(/^(ENL|MOP|RPM)$/.test(code))ext[code]=[+l.slice(k,k+2)-1,+l.slice(k+2,k+4)]}
   }else if(c==='B'&&l.length>=35){
    let t=+l.slice(1,3)*3600+ +l.slice(3,5)*60+ +l.slice(5,7)+day;
    if(prev>=0&&t<prev-43200){day+=86400;t+=86400}
@@ -402,7 +403,8 @@ function parseIGC(txt){
    const lon=(+l.slice(15,18)+ +l.slice(18,23)/60000)*(l[23]==='W'?-1:1);
    const pa=+l.slice(25,30),ga=+l.slice(30,35);
    if(!isFinite(lat)||!isFinite(lon)||(lat===0&&lon===0)||!isFinite(pa+ga))continue;
-   fx.push([t,lat,lon,pa,ga]);prev=t;
+   let eng=-1;if(ext){const k=ext.ENL?'ENL':ext.MOP?'MOP':ext.RPM?'RPM':null;if(k){const v=+l.slice(ext[k][0],ext[k][1]);if(isFinite(v))eng=k==='RPM'?Math.min(999,v/3):v}}
+   fx.push([t,lat,lon,pa,ga,eng]);prev=t;
   }else if(c==='C'&&(m=l.match(/^C(\d{2})(\d{5})([NS])(\d{3})(\d{5})([EW])(.*)$/))){
    const lat=(+m[1]+ +m[2]/60000)*(m[3]==='S'?-1:1),lon=(+m[4]+ +m[5]/60000)*(m[6]==='W'?-1:1);
    if(lat||lon){task.push({lat,lon,name:m[7].trim()||`WP ${task.length+1}`});cAll.push({lat,lon,name:m[7].trim()})}
@@ -416,6 +418,7 @@ function parseIGC(txt){
  tk=tk.filter((p,i)=>!i||hav(p.lat,p.lon,tk[i-1].lat,tk[i-1].lon)>0.05);
  // Flugplätze: in Condor die Wendepunkte mit Airport=1, sonst (IGC-Norm) erster und letzter C-Punkt
  const sites=Object.keys(apt).length?cAll.filter((p,i)=>apt[i]&&p.name):cAll.filter((p,i)=>(i===0||i===cAll.length-1)&&p.name&&!/^(start|ziel|finish|takeoff|landing|wp ?\d*)$/i.test(p.name));
+ if(ext)h.engSrc=ext.ENL?'ENL':ext.MOP?'MOP':ext.RPM?'RPM':'';
  return{h,fx,task:tk.length>=2?tk:[],sites};
 }
 
@@ -438,14 +441,32 @@ function analyze(p,opt={}){
  win(10,(i,a,b,dt)=>{va[i]=dt>0?(al[b]-al[a])/dt:0;sp[i]=dt>0?(cd[b]-cd[a])/dt*3600:0});
  win(8,(i,a,b,dt)=>{tr[i]=dt>0?(uh[b]-uh[a])/dt:0});
  let to=0;while(to<n-1&&sp[to]<45)to++;let ld=n-1;while(ld>to&&sp[ld]<45)ld--;if(ld-to<20){to=0;ld=n-1}
+ // Motorlaufzeiten (ENL/MOP/RPM): Wert über Schwelle mindestens 15 s
+ const thr=p.h.engSrc==='MOP'?100:p.h.engSrc==='RPM'?150:500,eng=[];
+ {let s=-1;for(let i=0;i<=n;i++){const on=i<n&&p.fx[i][5]>=thr;if(on&&s<0)s=i;if(!on&&s>=0){if(t[i-1]-t[s]>=15)eng.push({s,e:i-1,dur:t[i-1]-t[s],gain:al[i-1]-al[s]});s=-1}}}
+ // Start: Eigenstart (Motor gleich nach dem Abheben), Windenstart, F-Schlepp oder Luftstart
+ let launch=null;
+ if(to===0&&sp[0]>45)launch={type:'Luftstart',s:0,e:0};
+ const e0=eng.find(r=>r.e>=to-5);
+ if(!launch&&e0&&t[e0.s]-t[to]<90&&t[e0.s]>=t[0])launch={type:'Eigenstart',s:to,e:e0.e,eng:e0};
+ if(!launch){let pk=to,maxv=0;for(let i=to;i<n&&t[i]-t[to]<150;i++){if(al[i]>al[pk])pk=i;maxv=Math.max(maxv,va[i])}
+  if(maxv>5.5&&al[pk]-al[to]>120&&t[pk]-t[to]<150)launch={type:'Windenstart',s:to,e:pk}}
+ if(!launch){// Schlepp: gerader Steigflug ab dem Abheben bis zum Ausklinken (Kurbeln, Steigen < 0.5 m/s oder Fahrtverlust)
+  let e=to,low=0;for(let i=to+1;i<n&&t[i]-t[to]<1800;i++){const dt=t[i]-t[i-1];
+   if(t[i]-t[to]>40&&(Math.abs(tr[i])>8||va[i]<0.3))low+=dt;else low=0;if(low>=8){e=i;while(e>to&&t[i]-t[e]<8)e--;break}e=i}
+  if(al[e]-al[to]>100&&t[e]-t[to]>=60)launch={type:'F-Schlepp',s:to,e}}
+ if(launch)launch.dur=t[launch.e]-t[launch.s],launch.gain=al[launch.e]-al[launch.s],launch.top=al[launch.e];
+ const runsE=eng.filter(r=>!launch||r!==launch.eng);
+ // Wertung: ab Ausklinken / Motor aus bis zum ersten weiteren Motorstart
+ const s0=launch?Math.min(launch.e,ld-20):to,eNext=runsE.find(r=>r.s>s0),s1=eNext?Math.max(s0+20,eNext.s):ld;
  const st=new Uint8Array(n);for(let i=to;i<=ld;i++)st[i]=Math.abs(tr[i])>6?1:0;
  const runs=()=>{const r=[];let s=to;for(let i=to+1;i<=ld+1;i++)if(i>ld||st[i]!==st[s]){r.push({s,e:i-1,v:st[s]});s=i}return r};
  const fill=(r,v)=>{for(let i=r.s;i<=r.e;i++)st[i]=v};
  runs().forEach(r=>{if(r.v&&t[r.e]-t[r.s]<25)fill(r,0)});
  runs().forEach((r,k,a)=>{if(!r.v&&k&&k<a.length-1&&t[r.e]-t[r.s]<15)fill(r,1)});
  runs().forEach(r=>{if(r.v&&t[r.e]-t[r.s]<25)fill(r,0)});
- const R=runs(),th=[],gl=[];
- for(const r of R){const d=t[r.e]-t[r.s];
+ const R=runs(),th=[],gl=[],powered=i=>(launch&&i>=launch.s&&i<=launch.e)||eng.some(r=>i>=r.s&&i<=r.e);
+ for(const r of R){const d=t[r.e]-t[r.s];if(powered(r.s)||powered(r.e))continue;
   if(r.v){let sx=0,sy=0,tt=0;for(let i=r.s;i<=r.e;i++){sx+=la[i];sy+=lo[i];tt+=tr[i]}const c=r.e-r.s+1;
    th.push({s:r.s,e:r.e,dur:d,gain:al[r.e]-al[r.s],climb:(al[r.e]-al[r.s])/d,top:al[r.e],dir:tt>0?'R':'L',lat:sx/c,lon:sy/c})}
   else if(d>=20){const dist=cd[r.e]-cd[r.s],loss=al[r.s]-al[r.e];gl.push({s:r.s,e:r.e,dur:d,dist,loss,ld:loss>5?dist*1000/loss:null,speed:dist/d*3600})}
@@ -455,7 +476,7 @@ function analyze(p,opt={}){
  const tDur=th.reduce((a,b)=>a+b.dur,0),tGain=th.reduce((a,b)=>a+Math.max(0,b.gain),0);
  const gDist=gl.reduce((a,b)=>a+b.dist,0),gLoss=gl.reduce((a,b)=>a+b.loss,0),gDur=gl.reduce((a,b)=>a+b.dur,0);
  const left=th.filter(z=>z.dir==='L').reduce((a,b)=>a+b.dur,0);
- const F={h:p.h,task:p.task,n,t,la,lo,al,x,y,cd,va,sp,st,to,ld,th,gl,
+ const F={h:p.h,task:p.task,n,t,la,lo,al,x,y,cd,va,sp,st,to,ld,th,gl,launch,eng:runsE,s0,s1,
   stats:{dur:D,maxAlt:mx,minAlt:mn,start:t[to],end:t[ld],track:cd[ld]-cd[to],circ:D?tDur/D:0,climb:tDur?tGain/tDur:null,gain:tGain,ld:gLoss>0?gDist*1000/gLoss:null,gSpeed:gDur?gDist/gDur*3600:null,left:tDur?left/tDur:0,maxV:mxv,maxS:mxs,nTh:th.length,tDur}};
  const air=sp[n-1]>40&&va.slice(-10).some(v=>Math.abs(v)>0.3);
  F.sites={start:siteName(la[to],lo[to],p.sites||[]),land:air?'in der Luft beendet':siteName(la[ld],lo[ld],p.sites||[])};
@@ -464,9 +485,9 @@ function analyze(p,opt={}){
  score(F);F.taskRes=taskEval(F,opt.radius||3);
  return F;
 }
-function samp(F,N){const a=F.to,b=F.ld,c=b-a+1;N=Math.min(N,c);const r=[];for(let k=0;k<N;k++)r.push(a+Math.round(k*(c-1)/(N-1)));return r}
+function samp(F,N,a=F.to,b=F.ld){const c=b-a+1;N=Math.min(N,c);const r=[];for(let k=0;k<N;k++)r.push(a+Math.round(k*(c-1)/(N-1)));return r}
 function optFree(F){
- const id=samp(F,420),P=id.length,X=F.x,Y=F.y,d=(i,j)=>Math.hypot(X[i]-X[j],Y[i]-Y[j]);
+ const id=samp(F,420,F.s0,F.s1),P=id.length,X=F.x,Y=F.y,d=(i,j)=>Math.hypot(X[i]-X[j],Y[i]-Y[j]);
  let prev=new Float64Array(P);const bk=[];
  for(let k=0;k<5;k++){const cur=new Float64Array(P),b=new Int32Array(P);
   for(let j=0;j<P;j++){let best=-1,bi=j;for(let i=0;i<=j;i++){const v=prev[i]+d(id[i],id[j]);if(v>best){best=v;bi=i}}cur[j]=best;b[j]=bi}
@@ -474,16 +495,16 @@ function optFree(F){
  let j=0;for(let q=1;q<P;q++)if(prev[q]>prev[j])j=q;
  const pts=[j];for(let k=4;k>=0;k--){j=bk[k][j];pts.unshift(j)}
  let f=pts.map(q=>id[q]);
- const step=Math.ceil((F.ld-F.to)/P)+1;
+ const step=Math.ceil((F.s1-F.s0)/P)+1;
  for(let it=0;it<3;it++)for(let m=0;m<6;m++){
-  const lo=m?f[m-1]:F.to,hi=m<5?f[m+1]:F.ld;let best=-1,bi=f[m];
+  const lo=m?f[m-1]:F.s0,hi=m<5?f[m+1]:F.s1;let best=-1,bi=f[m];
   for(let c=Math.max(lo,f[m]-2*step);c<=Math.min(hi,f[m]+2*step);c++){const v=(m?d(f[m-1],c):0)+(m<5?d(c,f[m+1]):0);if(v>best){best=v;bi=c}}f[m]=bi}
  f=f.filter((v,i)=>!i||v!==f[i-1]);
  let km=0;for(let i=1;i<f.length;i++)km+=hav(F.la[f[i-1]],F.lo[f[i-1]],F.la[f[i]],F.lo[f[i]]);
  return{pts:f,km};
 }
 function optTri(F){
- const id=samp(F,230),P=id.length,X=F.x,Y=F.y;if(P<4)return null;
+ const id=samp(F,230,F.s0,F.s1),P=id.length,X=F.x,Y=F.y;if(P<4)return null;
  const D=new Float32Array(P*P);for(let i=0;i<P;i++)for(let j=i;j<P;j++){const v=Math.hypot(X[id[i]]-X[id[j]],Y[id[i]]-Y[id[j]]);D[i*P+j]=v;D[j*P+i]=v}
  const G=new Float32Array(P*P),GS=new Int32Array(P*P),GF=new Int32Array(P*P);
  for(let i=0;i<P;i++)for(let k=P-1;k>=i;k--){let g=D[i*P+k],s=i,f=k;
@@ -512,9 +533,9 @@ function score(F){
 function taskEval(F,R){
  const T=F.task;if(T.length<2)return null;const L=F.la,O=F.lo;
  const legs=T.slice(1).map((p,i)=>hav(T[i].lat,T[i].lon,p.lat,p.lon)),dist=legs.reduce((a,b)=>a+b,0);
- const hits=[];let i=F.to;
- for(let k=1;k<T.length;k++){let h=-1;for(;i<=F.ld;i++)if(hav(L[i],O[i],T[k].lat,T[k].lon)<=R){h=i;break}if(h<0)break;hits[k]=h}
- let st=null;const lim=hits[1]??F.ld;for(let j=F.to;j<lim;j++)if(hav(L[j],O[j],T[0].lat,T[0].lon)<=R)st=j;
+ const hits=[];let i=F.s0;
+ for(let k=1;k<T.length;k++){let h=-1;for(;i<=F.s1;i++)if(hav(L[i],O[i],T[k].lat,T[k].lon)<=R){h=i;break}if(h<0)break;hits[k]=h}
+ let st=null;const lim=hits[1]??F.s1;for(let j=F.s0;j<lim;j++)if(hav(L[j],O[j],T[0].lat,T[0].lon)<=R)st=j;
  if(st!=null){for(let j=st;j<lim;j++)if(hav(L[j],O[j],T[0].lat,T[0].lon)>R){st=j;break}}
  hits[0]=st;const done=st!=null&&hits.length===T.length&&hits.every(v=>v!=null);
  const fin=done?hits[T.length-1]:null;
@@ -627,6 +648,15 @@ async function renderStats(){
  <div class="two"><div class="box"><h2>Rangliste Piloten</h2>${tb(grp('pilot'),'Pilot')}</div><div class="box"><h2>Flugzeuge</h2>${tb(grp('glider'),'Flugzeug')}</div></div>`;
 }
 
+/* Start und Motorläufe in der Übersicht */
+function powHTML(kv){const a=F.launch,E=F.eng,tot=E.reduce((x,r)=>x+r.dur,0)+(a?.type==='Eigenstart'?a.dur:0);
+ const rows=[['Startart',a?a.type:'nicht erkannt']];
+ if(a&&a.type!=='Luftstart')rows.push([a.type==='Eigenstart'?'Motor beim Start':a.type==='Windenstart'?'Windenstart':'Schleppzeit',`${dur(a.dur)} · +${nf(a.gain)} m`],[a.type==='Eigenstart'?'Motor aus':'Ausklinken',`${hms(F.t[a.e])} · ${nf(a.top)} m`]);
+ if(F.h.engSrc||E.length)rows.push(['Motorläufe',E.length?`${E.length} · ${dur(E.reduce((x,r)=>x+r.dur,0))}`:'keine']);
+ E.forEach((r,k)=>rows.push([`Motorlauf ${k+1}`,`${hms(F.t[r.s]).slice(0,5)}–${hms(F.t[r.e]).slice(0,5)} · ${dur(r.dur)}<br><small>${r.gain>=0?'+':''}${nf(r.gain)} m</small>`]));
+ if(tot)rows.push(['Motorzeit gesamt',dur(tot)]);
+ const warn=E.length&&F.s1<F.ld?`<p class="hint" style="margin:0 0 10px">Gewertet wird nur bis zum Motorstart um ${hms(F.t[F.s1])}.</p>`:'';
+ return kv(rows)+warn}
 /* ---------- Flugansicht ---------- */
 let F=null,cur=null,map=null,layers={},cursorI=0,hoverI=null,sel=null,mode='alt',playing=false,rec=null;
 const VC=['#1d4ed8','#3b82f6','#93c5fd','#a3a9b3','#fdba74','#f97316','#c2410c'],VB=[-2,-1,-.3,.3,1,2];
@@ -656,7 +686,12 @@ function drawTrack(){
 }
 function nearest(lat,lon){let b=0,bd=1e9;for(let i=0;i<F.n;i+=2){const d=(F.la[i]-lat)**2+((F.lo[i]-lon)*.7)**2;if(d<bd){bd=d;b=i}}return b}
 function drawOverlays(){
- if(!map)return;['ther','score','task'].forEach(k=>{if(layers[k])map.removeLayer(layers[k]);layers[k]=null});
+ if(!map)return;['ther','score','task','pow'].forEach(k=>{if(layers[k])map.removeLayer(layers[k]);layers[k]=null});
+ {const pw=L.featureGroup(),seg=(r,col,tip,dash)=>{const ll=[];for(let i=r.s;i<=r.e;i+=Math.max(1,Math.floor((r.e-r.s)/400)))ll.push([F.la[i],F.lo[i]]);ll.push([F.la[r.e],F.lo[r.e]]);
+   L.polyline(ll,{color:'#fff',weight:7,opacity:.8}).addTo(pw);L.polyline(ll,{color:col,weight:4,dashArray:dash}).bindTooltip(tip).addTo(pw);L.circleMarker(ll[ll.length-1],{radius:5,color:'#fff',weight:2,fillColor:col,fillOpacity:1}).bindTooltip(tip+' – Ende').addTo(pw)};
+  if(F.launch&&F.launch.e>F.launch.s)seg(F.launch,F.launch.type==='Eigenstart'?'#dc2626':'#475569',`${F.launch.type}: ${dur(F.launch.dur)} · bis ${nf(F.launch.top)} m`,F.launch.type==='Eigenstart'?null:'8 6');
+  F.eng.forEach((r,k)=>seg(r,'#dc2626',`Motorlauf ${k+1}: ${hms(F.t[r.s])}–${hms(F.t[r.e])} · ${dur(r.dur)}`,null));
+  layers.pow=pw.addTo(map)}
  const th=L.featureGroup();F.th.forEach((z,k)=>L.circleMarker([z.lat,z.lon],{radius:4+Math.min(8,Math.max(0,z.climb)*2.2),color:'#fff',weight:1.5,fillColor:'#c2410c',fillOpacity:.85}).bindTooltip(`Thermik ${k+1}: ${nf(z.climb,1)} m/s · +${nf(z.gain)} m · ${dur(z.dur)}`).on('click',()=>{setCursor(z.s);selectRange(z.s,z.e)}).addTo(th));
  layers.ther=th;
  const b=F.best,sc=L.featureGroup(),ll=b.pts.map(i=>[F.la[i],F.lo[i]]);
@@ -680,7 +715,7 @@ async function openFlight(id){
  const hadGeo=o.t_start!=null&&o.lat_c!=null;Object.assign(o,geoOf(F));const dd=dOf(o),dateFix=o.date!==dd||(o.cloud&&o.fdRaw!==dd);o.date=dd;
  cursorI=F.to;renderSide();initMap();
  {const oid=o.id;findMatches(o).then(m=>{if(cur?.id!==oid)return;matches=m;markMtTab();if(tabNow==='mt')renderPane()}).catch(e=>{if(cur?.id!==oid)return;matches=[];matchErr=e;markMtTab();if(tabNow==='mt')renderPane()})}
- if(o.own&&(!hadGeo||dateFix||!o.tile||o.site_s!==F.sites.start||o.site_l!==F.sites.land))persist().catch(()=>{});
+ if(o.own&&(!hadGeo||dateFix||!o.tile||o.site_s!==F.sites.start||o.site_l!==F.sites.land||Math.abs((o.points||0)-F.best.points)>0.05))persist().catch(()=>{});
  if(map){map.invalidateSize();drawTrack();drawOverlays();if(layers.cur)map.removeLayer(layers.cur);layers.cur=L.marker([F.la[cursorI],F.lo[cursorI]],{icon:glider(),interactive:false,zIndexOffset:1000}).addTo(map);map.fitBounds(layers.track.getBounds(),{padding:[30,30]})}
  else{$('#mapNote').textContent='Kartenbibliothek nicht geladen';$('#mapNote').hidden=false}
  $('#selbox').hidden=true;$('#clrSel').hidden=true;
@@ -700,7 +735,7 @@ function renderSide(){
 function renderPane(){
  const s=F.stats,p=$('#pane'),tr=F.taskRes;if(!p)return;
  const kv=a=>`<dl class="kv">${a.map(([k,v])=>`<dt>${k}</dt><dd>${v}</dd>`).join('')}</dl>`;
- if(tabNow==='ov')p.innerHTML=kv([['Flugzeit',dur(s.dur)],['Start – Landung',`${hms(s.start)} – ${hms(s.end)}`],['Max. Höhe',nf(s.maxAlt)+' m'],['Min. Höhe (im Flug)',nf(s.minAlt)+' m'],['Geflogene Strecke',nf(s.track,1)+' km'],['Ø Steigen in Thermik',nf(s.climb,2)+' m/s'],['Kreisanteil',nf(s.circ*100,0)+' %'],['Ø Gleitzahl',s.ld?'1:'+nf(s.ld,0):'–'],['Ø Geschw. im Geradeausflug',nf(s.gSpeed,0)+' km/h'],['Höhengewinn gesamt',nf(s.gain)+' m'],['Max. Steigen (20 s)',nf(s.maxV,1)+' m/s'],['Max. Geschwindigkeit',nf(s.maxS,0)+' km/h'],['Kreisrichtung',`${nf(s.left*100,0)} % links · ${nf((1-s.left)*100,0)} % rechts`]])
+ if(tabNow==='ov')p.innerHTML=powHTML(kv)+kv([['Flugzeit',dur(s.dur)],['Start – Landung',`${hms(s.start)} – ${hms(s.end)}`],['Max. Höhe',nf(s.maxAlt)+' m'],['Min. Höhe (im Flug)',nf(s.minAlt)+' m'],['Geflogene Strecke',nf(s.track,1)+' km'],['Ø Steigen in Thermik',nf(s.climb,2)+' m/s'],['Kreisanteil',nf(s.circ*100,0)+' %'],['Ø Gleitzahl',s.ld?'1:'+nf(s.ld,0):'–'],['Ø Geschw. im Geradeausflug',nf(s.gSpeed,0)+' km/h'],['Höhengewinn gesamt',nf(s.gain)+' m'],['Max. Steigen (20 s)',nf(s.maxV,1)+' m/s'],['Max. Geschwindigkeit',nf(s.maxS,0)+' km/h'],['Kreisrichtung',`${nf(s.left*100,0)} % links · ${nf((1-s.left)*100,0)} % rechts`]])
   +`${cur.own?`<div class="row"><label for="fdt">Flugdatum</label><input id="fdt" type="date" value="${esc(cur.date||'')}" max="${upDate()}" style="width:auto"><button class="btn" id="saveDate" type="button">Datum speichern</button>${cur.dman?'<button class="btn sm" id="resetDate" type="button" title="Wieder den Tag des Hochladens verwenden">Upload-Tag</button>':''}</div>`:''}`
   +(cur.own||(cur.cloud&&isAdm())?`<div class="row"><button class="btn" id="del" type="button">Flug löschen${cur.own?'':' (Admin)'}</button></div>`:'')+`<p class="hint">Datei: ${esc(cur.name)}</p>`;
  if(tabNow==='th'){
@@ -757,6 +792,8 @@ function drawChart(){
  for(let v=Math.ceil(YR[0]/ys)*ys;v<=YR[1];v+=ys){const y=Math.round(Y(v))+.5;ctx.beginPath();ctx.moveTo(PL,y);ctx.lineTo(CW-PR,y);ctx.stroke();ctx.fillText(nf(v,ys<1?1:0),PL-6,y)}
  const[a,b]=xr(),ts=[60,300,600,900,1800,3600,7200].find(v=>(b-a)/v<=Math.max(2,(CW-PL)/90))||7200;ctx.textAlign='center';ctx.textBaseline='top';
  for(let v=Math.ceil(a/ts)*ts;v<=b;v+=ts){const x=X(v);ctx.fillText(hms(v).slice(0,5),x,CH-PB+5)}
+ ctx.fillStyle='rgba(100,116,139,.16)';if(F.launch&&F.launch.e>F.launch.s&&F.launch.type!=='Eigenstart')ctx.fillRect(X(F.t[F.launch.s]),PT,X(F.t[F.launch.e])-X(F.t[F.launch.s]),CH-PT-PB);
+ ctx.fillStyle='rgba(220,38,38,.16)';[...(F.launch?.type==='Eigenstart'?[F.launch]:[]),...F.eng].forEach(r=>ctx.fillRect(X(F.t[r.s]),PT,Math.max(1,X(F.t[r.e])-X(F.t[r.s])),CH-PT-PB));
  ctx.fillStyle='rgba(249,115,22,.13)';F.th.forEach(z=>{ctx.fillRect(X(F.t[z.s]),PT,Math.max(1,X(F.t[z.e])-X(F.t[z.s])),CH-PT-PB)});
  if(sel){ctx.fillStyle=alpha(acc,.16);ctx.fillRect(X(F.t[sel[0]]),PT,X(F.t[sel[1]])-X(F.t[sel[0]]),CH-PT-PB)}
  const step=Math.max(1,Math.floor(F.n/(CW*2)));
