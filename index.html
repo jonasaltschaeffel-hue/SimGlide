@@ -448,16 +448,17 @@ function analyze(p,opt={}){
  const thr=p.h.engSrc==='MOP'?100:p.h.engSrc==='RPM'?150:500,eng=[];
  {let s=-1;for(let i=0;i<=n;i++){const on=i<n&&p.fx[i][5]>=thr;if(on&&s<0)s=i;if(!on&&s>=0){if(t[i-1]-t[s]>=15)eng.push({s,e:i-1,dur:t[i-1]-t[s],gain:al[i-1]-al[s]});s=-1}}}
  // Start: Eigenstart (Motor gleich nach dem Abheben), Windenstart, F-Schlepp oder Luftstart
+ // Startart: Motorlauf in der IGC beim Start = Eigenstart, Steigen über 8 m/s = Windenstart, sonst F-Schlepp
  let launch=null;
- if(to===0&&sp[0]>45)launch={type:'Luftstart',s:0,e:0};
  const e0=eng.find(r=>r.e>=to-5);
- if(!launch&&e0&&t[e0.s]-t[to]<90&&t[e0.s]>=t[0])launch={type:'Eigenstart',s:to,e:e0.e,eng:e0};
- if(!launch){let pk=to,maxv=0;for(let i=to;i<n&&t[i]-t[to]<150;i++){if(al[i]>al[pk])pk=i;maxv=Math.max(maxv,va[i])}
-  if(maxv>5.5&&al[pk]-al[to]>120&&t[pk]-t[to]<150)launch={type:'Windenstart',s:to,e:pk}}
- if(!launch){// Schlepp: gerader Steigflug ab dem Abheben bis zum Ausklinken (Kurbeln, Steigen < 0.5 m/s oder Fahrtverlust)
+ if(e0&&t[e0.s]-t[to]<120)launch={type:'Eigenstart',s:Math.min(to,e0.s),e:e0.e,eng:e0};
+ else if(to===0&&sp[0]>45&&p.fx.length&&al[0]>300)launch={type:'Luftstart',s:0,e:0};
+ if(!launch){let pk=to,maxv=0;for(let i=to;i<n&&t[i]-t[to]<180;i++){if(al[i]>al[pk])pk=i;maxv=Math.max(maxv,va[i])}
+  if(maxv>8){let e=pk;for(let i=to;i<=pk;i++)if(va[i]>maxv*0.6)e=i;while(e<n-1&&va[e+1]>1&&t[e+1]-t[to]<240)e++;launch={type:'Windenstart',s:to,e}}}
+ if(!launch){// F-Schlepp bis zum Ausklinken: Kurbeln (> 10°/s) oder Steigen < 0,3 m/s für 10 s
   let e=to,low=0;for(let i=to+1;i<n&&t[i]-t[to]<1800;i++){const dt=t[i]-t[i-1];
-   if(t[i]-t[to]>40&&(Math.abs(tr[i])>8||va[i]<0.3))low+=dt;else low=0;if(low>=8){e=i;while(e>to&&t[i]-t[e]<8)e--;break}e=i}
-  if(al[e]-al[to]>100&&t[e]-t[to]>=60)launch={type:'F-Schlepp',s:to,e}}
+   if(t[i]-t[to]>30&&(Math.abs(tr[i])>10||va[i]<0.3))low+=dt;else low=0;if(low>=10){e=i;while(e>to&&t[i]-t[e]<10)e--;break}e=i}
+  launch={type:'F-Schlepp',s:to,e}}
  if(launch)launch.dur=t[launch.e]-t[launch.s],launch.gain=al[launch.e]-al[launch.s],launch.top=al[launch.e];
  const runsE=eng.filter(r=>!launch||r!==launch.eng);
  // Wertung: längster Abschnitt ohne Motor (zwischen Ausklinken/Motor aus und dem nächsten Motorstart)
@@ -608,7 +609,7 @@ async function fixOne(o){if(tileBusy.has(o.id))return;tileBusy.add(o.id);
   if(!o.cloud)await dbPut({...full,...up});else if(me&&o.user_id===me.id)await FL().doc(o.id).update({thumb:th.d,tile:th.tile,site_start:o.site_s,site_land:o.site_l,landscape:o.scape,launch_type:o.launch});else{tileCache.set(o.id,up);saveTiles()}
   swapCard(o);
  }catch(e){}finally{tileBusy.delete(o.id)}}
-async function fixTiles(L){const todo=[];for(const o of L){const c=tileCache.get(o.id);if(c){Object.assign(o,c);swapCard(o)}if(!c||!c.launch)todo.push(o)}
+async function fixTiles(L){const todo=[];for(const o of L){const c=tileCache.get(o.id);if(c){Object.assign(o,c);swapCard(o)}if(!c||!c.launch||c.launch==='–')todo.push(o)}
  const run=async()=>{while(todo.length)await fixOne(todo.shift())};await Promise.all([run(),run(),run(),run()])}
 
 /* ---------- Statistik ---------- */
@@ -963,7 +964,7 @@ function cardHTML(o){const nm=ownerName(o),st=(o.thumb||'').match(/^M([\d.]+) ([
   <div class="pills"><span class="pill">${esc(fdate(o.date))}</span>${o.cloud&&o.visibility!=='public'?`<span class="pill">${esc(VIS[o.visibility])}</span>`:''}</div></div>
   <div class="cb"><div class="who">${av(nm)}<div><b>${esc(nm)}</b><small>${esc(o.glider)}${o.cid?' · '+esc(o.cid):''}</small></div></div>${o.site_s?`<div class="csite" title="Start → Landung">${o.launch&&o.launch!=='–'?esc(o.launch)+' · ':''}${esc(o.site_s)} → ${esc(/^Außenlandung/.test(o.site_l)?'Außenlandung':o.site_l||'–')}</div>`:''}
   <div class="kp"><div><b>${nf(o.points,1)}</b>Punkte</div><div><b>${nf(o.km,1)}</b>km ${esc(o.type)}</div><div><b>${nf(o.speed,1)}</b>km/h</div></div></div></button>`}
-const cardsInto=(el,L,empty)=>{L.forEach(o=>{if(!o.tile||!o.launch){const c=tileCache.get(o.id);if(c)Object.assign(o,c)}});el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`;fixTiles(L.filter(o=>!o.tile||!o.launch))};
+const cardsInto=(el,L,empty)=>{L.forEach(o=>{if(!o.tile||!o.launch||o.launch==='–'){const c=tileCache.get(o.id);if(c)Object.assign(o,c)}});el.innerHTML=L.length?L.map(cardHTML).join(''):`<div class="empty" style="grid-column:1/-1">${empty}</div>`;fixTiles(L.filter(o=>!o.tile||!o.launch||o.launch==='–'))};
 
 async function loadMe(user){
  if(!user){me=null;return}const fbn=(user.email||'pilot').split('@')[0];let p=null;
