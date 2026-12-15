@@ -317,6 +317,7 @@ tbody tr:hover{background:var(--soft)}
    </div>
   </div>
  </section>
+ <section id="vAdmin" class="wrap" hidden></section>
  <section id="vAccount" class="wrap narrow" hidden><h1 style="margin-bottom:18px">Konto</h1><div id="acctBox"></div></section>
  <section id="vFlight" class="fv" hidden>
   <aside class="side" id="side"></aside>
@@ -990,7 +991,7 @@ async function loadMe(user){
  me={id:user.uid,email:user.email||'',username:p?.username||fbn,display_name:p?.display_name||p?.username||fbn};
 }
 function renderHeader(){
- const items=fb?[['feed','Entdecken'],...(me?[['friends','Freunde']]:[]),['flights',me?'Meine Flüge':'Flugbuch'],['rank','Rangliste'],['stats','Statistik']]:[['flights','Flüge'],['rank','Rangliste'],['stats','Statistik']];
+ const items=fb?[['feed','Entdecken'],...(me?[['friends','Freunde']]:[]),['flights',me?'Meine Flüge':'Flugbuch'],['rank','Rangliste'],['stats','Statistik'],...(isAdm()?[['admin','Admin']]:[])]:[['flights','Flüge'],['rank','Rangliste'],['stats','Statistik']];
  $('#nav').innerHTML=items.map(([k,l])=>`<a href="#${k}" data-v="${k}">${l}${k==='friends'?'<i class="badge" id="reqBadge" hidden></i>':''}</a>`).join('');
  const a=$('#acct');a.hidden=!fb;
  if(me){a.href='#account';a.className='chip';a.innerHTML=`${av(me.display_name,'sm')}<span class="un">${esc(me.username)}</span>`}
@@ -1091,6 +1092,28 @@ $('#vPilot').addEventListener('click',async e=>{const t=e.target;if(t.id!=='wipe
  try{const n=await adminWipe(t.dataset.id,t.dataset.u);feedCache=[];relCache=null;toast(`Pilot gelöscht (${n} Flug${n===1?'':'e'})`);location.hash='feed'}
  catch(err){t.disabled=false;t.textContent='Pilot und alle Daten löschen';toast('Fehler: '+err.message+(/permission/i.test(err.message)?' – sind die neuen Regeln in Firebase veröffentlicht?':''))}});
 
+/* Admin: alle Piloten mit Flügen, löschen */
+let admQ='';
+async function renderAdmin(){const v=$('#vAdmin');v.innerHTML='<h1>Admin</h1><div class="empty">Lade Piloten …</div>';
+ try{const[us,fl]=await Promise.all([US().get(),FL().limit(5000).get().catch(err=>({docs:[],size:'?',err}))]);const cnt={};
+  fl.docs.forEach(d=>{const r=d.data(),c=cnt[r.user_id]??={n:0,last:0,name:r.owner_name||r.pilot||''};c.n++;const t=r.created_at?.toMillis?.()||0;if(t>c.last)c.last=t});
+  const P=us.docs.map(d=>{const r=d.data();return{id:d.id,name:r.display_name||r.username,user:r.username||'',ul:r.usernameLower||'',since:r.created_at?.toMillis?.()||0,...(cnt[d.id]||{n:0,last:0})}});
+  const known=new Set(P.map(p=>p.id));Object.entries(cnt).forEach(([id,c])=>{if(!known.has(id))P.push({id,name:c.name||'(ohne Profil)',user:'',ul:'',since:0,n:c.n,last:c.last,orphan:true})});
+  P.sort((a,b)=>Math.max(b.last,b.since)-Math.max(a.last,a.since));
+  const dt=ms=>ms?new Date(ms).toLocaleDateString('de-DE'):'–';
+  v.innerHTML=`<h1>Admin</h1>${fl.err?'<div class="empty" style="margin-bottom:12px">Flüge konnten nicht geladen werden – sind die neuen Regeln in Firebase veröffentlicht?</div>':''}<p class="sub">${P.length} Piloten · ${fl.size} Flüge. „Löschen“ entfernt alle Flüge, das Profil, den Benutzernamen, Freundschaften und Anfragen. Das Anmeldekonto selbst löschst du in der Firebase-Konsole unter Authentication.</p>
+  <div class="row" style="margin:14px 0"><input id="admQ" placeholder="Name oder Benutzername suchen" value="${esc(admQ)}" style="flex:1"></div>
+  <div class="box"><div class="scroll"><table class="rk adm"><thead><tr><th>Pilot</th><th>Benutzername</th><th>Dabei seit</th><th>Flüge</th><th>Letzter Flug</th><th></th></tr></thead><tbody>
+  ${P.map(p=>`<tr data-q="${esc((p.name+' '+p.user).toLowerCase())}"><td><div class="who">${av(p.name)}${p.orphan?`<b>${esc(p.name)}</b>`:`<a href="#pilot-${esc(p.id)}"><b>${esc(p.name)}</b></a>`}</div></td><td>${p.user?'@'+esc(p.user):'<small>gelöschtes Profil</small>'}</td><td>${dt(p.since)}</td><td>${p.n}</td><td>${dt(p.last)}</td>
+   <td>${p.id===me.id?'<small>du</small>':`<button class="btn sm" type="button" data-wipe="${esc(p.id)}" data-u="${esc(p.ul)}">Löschen</button>`}</td></tr>`).join('')}</tbody></table></div></div>`;
+  admFilter()}catch(e){v.innerHTML='<h1>Admin</h1>'+errBox(e)}}
+function admFilter(){const q=admQ.trim().toLowerCase();document.querySelectorAll('#vAdmin tbody tr').forEach(r=>r.hidden=!!q&&!r.dataset.q.includes(q))}
+$('#vAdmin').addEventListener('input',e=>{if(e.target.id==='admQ'){admQ=e.target.value;admFilter()}});
+$('#vAdmin').addEventListener('click',async e=>{const t=e.target.closest('[data-wipe]');if(!t||!isAdm())return;
+ if(!t.dataset.c){t.dataset.c=1;t.textContent='Wirklich löschen?';t.classList.add('pri');return}
+ t.disabled=true;t.textContent='Lösche …';
+ try{const n=await adminWipe(t.dataset.wipe,t.dataset.u);feedCache=[];relCache=null;toast(`Gelöscht (${n} Flug${n===1?'':'e'})`);t.closest('tr').remove()}
+ catch(err){t.disabled=false;t.textContent='Löschen';delete t.dataset.c;t.classList.remove('pri');toast('Fehler: '+err.message+(/permission/i.test(err.message)?' – sind die neuen Regeln in Firebase veröffentlicht?':''))}});
 /* Anmelden / Registrieren */
 // Angemeldet bleiben: dauerhaft auf dem Gerät (LOCAL) oder nur bis der Tab/Browser geschlossen wird (SESSION)
 const setRemember=async()=>{const r=$('#aRem').checked;try{localStorage.setItem('sg_rem',r?'1':'0')}catch(e){}
@@ -1194,7 +1217,7 @@ async function onUser(user){
 }
 
 /* ---------- Routing, Upload ---------- */
-const VIEWS={flights:'#vFlights',rank:'#vRank',stats:'#vStats',feed:'#vFeed',friends:'#vFriends',login:'#vLogin',account:'#vAccount'};
+const VIEWS={admin:'#vAdmin',flights:'#vFlights',rank:'#vRank',stats:'#vStats',feed:'#vFeed',friends:'#vFriends',login:'#vLogin',account:'#vAccount'};
 async function route(){
  const h=location.hash.slice(1)||home(),isF=h.startsWith('flight-'),isP=h.startsWith('pilot-');
  if(!VIEWS[h]&&!isF&&!isP){location.hash=home();return}
@@ -1204,7 +1227,7 @@ async function route(){
  if(!isF)stop();
  if(h==='flights')renderList();else if(h==='stats')renderStats();else if(h==='rank')renderRank();else if(h==='feed')renderFeed();else if(h==='friends')renderFriends();
  else if(h==='login'){if(resetCode&&fb){startReset();return}if(me){location.hash='account';return}$('#authBox').hidden=!fb;$('#noCloud').hidden=!!fb;setAuthMode('in');$('#aPw').value=''}
- else if(h==='account')renderAccount();else if(isP)renderPilot(h.slice(6));else openFlight(h.slice(7));
+ else if(h==='account')renderAccount();else if(h==='admin'){if(!isAdm()){location.hash=home();return}renderAdmin()}else if(isP)renderPilot(h.slice(6));else openFlight(h.slice(7));
 }
 addEventListener('hashchange',route);
 $('#upBtn').onclick=$('#up2').onclick=()=>$('#file').click();

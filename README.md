@@ -58,6 +58,7 @@ Damit der Link in der E-Mail direkt in SimGlide ein neues Passwort setzt: Fireba
 ### Admin
 Konten, deren Firebase-UID in `firestore.rules` in der Funktion `isAdmin()` steht, dürfen alle Flüge sehen und löschen. Ihre UID muss zusätzlich in `index.html` bei `ADMINS` stehen, damit die App die Knöpfe zeigt. Man findet die UID in der Firebase-Konsole unter Authentication → Users.
 - Auf jeder Flugseite gibt es dann „Flug löschen (Admin)“ und im Reiter Wertung „Index festlegen (Admin)“.
+- Der Menüpunkt **Admin** listet alle Piloten (auch Flüge ohne Profil) mit Anzahl der Flüge, Suche und Knopf „Löschen“.
 - Auf jedem Pilotenprofil gibt es „Pilot und alle Daten löschen“. Das entfernt alle Flüge (auch private), das Profil, den Benutzernamen, Freundschaften und Anfragen. Das Anmeldekonto selbst löscht man in der Firebase-Konsole unter Authentication.
 
 Nach jeder Änderung an `firestore.rules` die Datei in der Firebase-Konsole unter Firestore Database → Regeln komplett einfügen und „Veröffentlichen“.
