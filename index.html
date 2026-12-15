@@ -126,6 +126,7 @@ main{min-height:calc(100% - 64px)}
 .sites{display:flex;flex-wrap:wrap;gap:6px 16px;margin:10px 0 2px;font-size:13px}.sites span{display:flex;flex-direction:column}.sites i{font-style:normal;font-size:11px;color:var(--mute);text-transform:uppercase;letter-spacing:.04em}
 .csite{font-size:12px;color:var(--mute);margin:-2px 0 8px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
 .remember{display:flex;align-items:center;gap:8px;font-size:14px;margin:2px 0 12px;cursor:pointer}.remember input{width:18px;height:18px;margin:0}
+.trktip{font-size:12px;line-height:1.35}
 .box{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;margin-bottom:18px}
 .tiles{display:grid;grid-template-columns:repeat(auto-fit,minmax(180px,1fr));gap:16px;margin:22px 0}
 .tile{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:16px 18px;position:relative;overflow:hidden}
@@ -671,6 +672,14 @@ const BASES={topo:['https://{s}.tile.opentopomap.org/{z}/{x}/{y}.png','© OpenSt
 function initMap(){
  if(map||!window.L)return;
  map=L.map('map',{zoomControl:true,preferCanvas:true});
+ map.on('mousemove',e=>{if(!F)return;const P=map.latLngToContainerPoint(e.latlng),stp=Math.max(1,F.n/3000|0);let bi=-1,bd=196;
+  for(let i=0;i<F.n;i+=stp){const q=map.latLngToContainerPoint([F.la[i],F.lo[i]]),d=(q.x-P.x)**2+(q.y-P.y)**2;if(d<bd){bd=d;bi=i}}
+  if(bi<0){if(layers.tipM){map.removeLayer(layers.tipM);layers.tipM=null;hoverI=null;drawChart()}return}
+  const html=`<b>${hms(F.t[bi])}</b><br>Höhe ${nf(F.al[bi])} m<br>Vario ${nf(F.va[bi],1)} m/s<br>Geschw. ${nf(F.sp[bi])} km/h${(a=>a?`<br>${a.lbl} <b>${nf(a.v,1)} km/h</b>`:'')(avgAt(bi))}`;
+  if(!layers.tipM)layers.tipM=L.circleMarker([F.la[bi],F.lo[bi]],{radius:6,color:'#111827',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false}).bindTooltip(html,{direction:'top',offset:[0,-8],permanent:true,className:'trktip'}).addTo(map);
+  else{layers.tipM.setLatLng([F.la[bi],F.lo[bi]]);layers.tipM.setTooltipContent(html)}
+  hoverI=bi;drawChart()});
+ map.on('mouseout',()=>{if(layers.tipM){map.removeLayer(layers.tipM);layers.tipM=null}hoverI=null;drawChart()});
  setBase($('#base').value);
 }
 function setBase(k){
@@ -814,10 +823,19 @@ function drawChart(){
  if(hoverI!=null){const hx=X(F.t[hoverI]);ctx.strokeStyle=ink;ctx.setLineDash([3,3]);ctx.beginPath();ctx.moveTo(hx,PT);ctx.lineTo(hx,CH-PB);ctx.stroke();ctx.setLineDash([])}
  ctx.fillStyle=ink;ctx.textAlign='left';ctx.textBaseline='top';ctx.fillText(mode==='alt'?'m':mode==='vario'?'m/s':'km/h',4,PT)
 }
+/* Ø-Geschwindigkeit bis Punkt i: Fortschritt entlang der Aufgabe (nach dem Abflug) bzw. der Wertungsstrecke, geteilt durch die Zeit */
+function avgAt(i){if(!F)return null;const tk=F.taskRes;let P,H,t0,lbl;
+ if(tk&&tk.done&&i>tk.start){P=F.task.map(p=>[p.lat,p.lon]);H=tk.hits.map((v,k)=>k?v:tk.start);t0=F.t[tk.start];lbl='Ø Aufgabe'}
+ else{const b=F.best;if(!b||b.pts.length<2||i<=b.pts[0])return null;P=b.pts.map(j=>[F.la[j],F.lo[j]]);H=b.pts;t0=F.t[b.pts[0]];lbl='Ø Wertung'}
+ let m=0;for(let k=1;k<P.length;k++)if(H[k]!=null&&H[k]<=i)m=k;
+ let km=0;for(let k=1;k<=m;k++)km+=hav(P[k-1][0],P[k-1][1],P[k][0],P[k][1]);
+ let tt=F.t[i];if(m===P.length-1)tt=F.t[H[m]];else{const leg=hav(P[m][0],P[m][1],P[m+1][0],P[m+1][1]);km+=Math.max(0,leg-hav(F.la[i],F.lo[i],P[m+1][0],P[m+1][1]))}
+ const dt=tt-t0;return dt>30?{v:km/dt*3600,km,lbl}:null}
+const avgTxt=i=>{const a=avgAt(i);return a?`${a.lbl} ${nf(a.v,1)} km/h`:''};
 function idxAt(tt){let a=0,b=F.n-1;while(b-a>1){const m=(a+b)>>1;F.t[m]<tt?a=m:b=m}return tt-F.t[a]<F.t[b]-tt?a:b}
 function setCursor(i){
  if(!F)return;cursorI=Math.max(0,Math.min(F.n-1,i));
- $('#clock').textContent=`${hms(F.t[cursorI])} · ${nf(F.al[cursorI])} m · ${nf(F.va[cursorI],1)} m/s · ${nf(F.sp[cursorI])} km/h`;
+ {const a=avgAt(cursorI);$('#clock').textContent=`${hms(F.t[cursorI])} · ${nf(F.al[cursorI])} m · ${nf(F.va[cursorI],1)} m/s · ${nf(F.sp[cursorI])} km/h`+(a?` · Ø ${nf(a.v,1)} km/h`:'')}
  if(layers.cur){const ll=[F.la[cursorI],F.lo[cursorI]];layers.cur.setLatLng(ll);const j=Math.min(F.n-1,cursorI+1),k=Math.max(0,cursorI-1),h=Math.atan2(F.x[j]-F.x[k],F.y[j]-F.y[k])*180/Math.PI;const el=layers.cur.getElement()?.firstChild;if(el)el.style.setProperty('--r',h+'deg');if($('#lFollow').checked&&!map.getBounds().pad(-.2).contains(ll))map.panTo(ll,{animate:false})}
  for(const c of cmp.values()){if(!c.mk)continue;const j=cIdx(c,F.t[cursorI]);if(j>=0){c.mk.setLatLng([c.la[j],c.lo[j]]);c.mk.setStyle({opacity:1,fillOpacity:1})}else c.mk.setStyle({opacity:0,fillOpacity:0})}
  drawChart();
@@ -832,7 +850,7 @@ function clearSel(){sel=null;$('#selbox').hidden=true;$('#clrSel').hidden=true;i
 let drag=null;
 cv.addEventListener('pointerdown',e=>{if(!F)return;cv.setPointerCapture(e.pointerId);drag={x:e.offsetX,i:idxAt(T(e.offsetX))}});
 cv.addEventListener('pointermove',e=>{if(!F)return;const i=idxAt(T(e.offsetX));hoverI=i;
- const tp=$('#tip');tp.hidden=false;tp.innerHTML=`<b>${hms(F.t[i])}</b><br>Höhe ${nf(F.al[i])} m<br>Vario ${nf(F.va[i],1)} m/s<br>Geschw. ${nf(F.sp[i])} km/h`+[...cmp.values()].map(c=>{const j=cIdx(c,F.t[i]);return j<0?'':`<br><span style="color:${c.color}">●</span> ${esc(c.name)}: ${nf(c.al[j])} m`}).join('');
+ const tp=$('#tip');tp.hidden=false;tp.innerHTML=`<b>${hms(F.t[i])}</b><br>Höhe ${nf(F.al[i])} m<br>Vario ${nf(F.va[i],1)} m/s<br>Geschw. ${nf(F.sp[i])} km/h${(a=>a?`<br>${a.lbl} <b>${nf(a.v,1)} km/h</b> <small>(${nf(a.km,1)} km)</small>`:'')(avgAt(i))}`+[...cmp.values()].map(c=>{const j=cIdx(c,F.t[i]);return j<0?'':`<br><span style="color:${c.color}">●</span> ${esc(c.name)}: ${nf(c.al[j])} m`}).join('');
  const fx=$('#fig').clientWidth;tp.style.left=Math.min(e.offsetX+12,fx-tp.offsetWidth-4)+'px';tp.style.top='8px';
  if(drag&&Math.abs(e.offsetX-drag.x)>4){sel=[Math.min(drag.i,i),Math.max(drag.i,i)]}
  if(layers.hov)layers.hov.setLatLng([F.la[i],F.lo[i]]);else if(map)layers.hov=L.circleMarker([F.la[i],F.lo[i]],{radius:6,color:'#111827',weight:2,fillColor:'#fff',fillOpacity:1,interactive:false}).addTo(map);
