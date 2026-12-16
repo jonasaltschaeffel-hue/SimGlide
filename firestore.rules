@@ -85,8 +85,28 @@ service cloud.firestore {
         && (resource.data.get('index_admin', false) == false || request.resource.data.glider_index == resource.data.glider_index);
       // Admin: Index festlegen (nur Index, Punkte und Kennzeichen)
       allow update: if isAdmin()
-        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['glider_index', 'points', 'index_admin']);
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['glider_index', 'points', 'index_admin', 'cover', 'photos']);
       allow delete: if signedIn() && resource.data.user_id == me() || isAdmin();
+
+      // Fotos: Vorschaubild im Dokument, großes Bild unter /full/0 (JPEG, im Browser verkleinert)
+      match /photos/{pid} {
+        allow read: if isAdmin() || canReadFlight(get(/databases/$(database)/documents/flights/$(fid)).data);
+        allow create: if signedIn()
+          && get(/databases/$(database)/documents/flights/$(fid)).data.user_id == me()
+          && request.resource.data.keys().hasOnly(['thumb', 'created_at'])
+          && request.resource.data.thumb is bytes && request.resource.data.thumb.size() <= 150000;
+        allow delete: if signedIn()
+          && get(/databases/$(database)/documents/flights/$(fid)).data.user_id == me() || isAdmin();
+        match /full/{n} {
+          allow read: if isAdmin() || canReadFlight(get(/databases/$(database)/documents/flights/$(fid)).data);
+          allow create: if signedIn()
+            && get(/databases/$(database)/documents/flights/$(fid)).data.user_id == me()
+            && request.resource.data.keys().hasOnly(['data'])
+            && request.resource.data.data is bytes && request.resource.data.data.size() <= 1000000;
+          allow delete: if signedIn()
+            && get(/databases/$(database)/documents/flights/$(fid)).data.user_id == me() || isAdmin();
+        }
+      }
 
       match /chunks/{n} {
         allow read: if isAdmin() || canReadFlight(get(/databases/$(database)/documents/flights/$(fid)).data);

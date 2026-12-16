@@ -17,6 +17,7 @@ Eine Web-App für Segelflüge aus dem Condor Soaring Simulator. Ohne Einrichtung
 - **Aufgabe**: Die in der IGC-Datei deklarierte Condor-Aufgabe (C-Datensätze) wird angezeigt und vereinfacht mit Zylindern geprüft (Abflug, Wendepunkte, Ankunft, Aufgabengeschwindigkeit).
 - **Start- und Landeplatz**: aus den Flugplätzen der Condor-Aufgabe (sonst Entfernung und Richtung zum nächsten Platz, z. B. „Außenlandung 5 km O Noetsch“), dazu die Condor-Landschaft.
 - **Start und Motor**: erkennt die Startart (Motorlauf beim Start = Eigenstart, Steigen über 8 m/s = Windenstart, sonst F-Schlepp; Luftstart, wenn die Aufzeichnung in der Luft beginnt) (Schleppzeit, Ausklinkhöhe) sowie Motorläufe aus ENL/MOP/RPM der IGC-Datei. Karte und Barogramm markieren sie; gewertet wird der längste Abschnitt ohne Motor. Die Startart steht im Flugkopf und auf den Flugkarten.
+- **Fotos**: bis zu 12 Fotos pro Flug (im Browser verkleinert, ohne GPS-/EXIF-Daten, in Firestore gespeichert), Vollbildansicht, Titelbild auf den Flugkarten. Sichtbar für alle, die den Flug sehen dürfen.
 - **Flugdatum**: standardmäßig der Tag des Hochladens, bei eigenen Flügen in der Übersicht änderbar.
 - **Rangliste**: Piloten-Wertung (Summe der 6 besten Flüge) und beste Einzelflüge, indexkorrigiert; Zeitraum Saison, Monat oder gesamt.
 - **Statistik**: Summen, Strecke pro Monat, Bestenliste, Rangliste nach Pilot und Flugzeug.
